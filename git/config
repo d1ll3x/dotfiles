@@ -55,10 +55,10 @@
 
 [credential "https://github.com"]
 	helper = 
-	helper = !~/.local/share/mise/shims/gh auth git-credential
+	helper = !gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !~/.local/share/mise/shims/gh auth git-credential
+	helper = !gh auth git-credential
 [gpg "ssh"]
 	allowedSignersFile = ~/.config/git/allowed_signers
 
