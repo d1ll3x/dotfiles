@@ -11,4 +11,5 @@ zsh = { target = "~/.config/zsh" }
 
 [dotfiles]
 "~/.ssh/config/shared" = { block = "Host *\n  SetEnv TERM=xterm-256color\n" }
-"~/.zshenv" = { content = "export ZDOTDIR=\"$HOME/.config/zsh\"\n" }
+# Line edits, not whole-file: anything else in ~/.zshenv is kept
+"~/.zshenv/zdotdir" = { line = 'export ZDOTDIR="$HOME/.config/zsh"', position = "prepend" }
