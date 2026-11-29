@@ -1,10 +1,10 @@
 # ~/.config/zsh/.zshrc
 
-# Tool manager
-eval "$(mise activate zsh)"
-
 # GPG
 export GPG_TTY=$(tty)
+
+# Tool manager
+eval "$(mise activate zsh)"
 
 # Zstyle plugin customizations
 source $ZDOTDIR/.zstyles
