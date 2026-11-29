@@ -16,9 +16,6 @@ export GPG_TTY=$(tty)
 # Starship
 export STARSHIP_CONFIG="$ZDOTDIR/starship.toml"
 
-# bitwarden agent on personal machines
-[[ -z $WSL_DISTRO_NAME ]] && export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"
-
 # Copilot CLI: read ~/.agents/AGENTS.md (skills come from ~/.agents/skills by default)
 export COPILOT_CUSTOM_INSTRUCTIONS_DIRS="$HOME/.agents"
 
