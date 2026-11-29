@@ -81,9 +81,9 @@ If no terminal was available for the git questions, run `bash ~/.config/mise/scr
 │   ├── mise.lock             #   locked versions + checksums of config.toml
 │   ├── conf.d/
 │   │   ├── bootstrap.toml    #   host packages, login shell, hooks
-│   │   ├── dotfiles.toml     #   app groups + edits to ~/.ssh/config and ~/.zshenv
+│   │   ├── dotfiles.toml     #   app groups + ~/.zshenv + edit to ~/.ssh/config
 │   │   └── tasks.toml        #   global tasks, e.g. `mise run update`
-│   ├── config.personal.toml  #   personal tools (e.g. claude)
+│   ├── config.personal.toml  #   personal tools (e.g. claude) + Bitwarden SSH agent block in ~/.config/zsh/.zshenv
 │   ├── config.work.toml      #   work tools (e.g. GitHub Copilot CLI)
 │   └── scripts/              #   bootstrap hooks
 ├── agents/                   # -> ~/.agents
@@ -96,6 +96,18 @@ If no terminal was available for the git questions, run `bash ~/.config/mise/scr
 ```
  
 Each app folder holds the app's files flat. mise links them, file by file, into the app's target.
+Exception: `zsh/.zshenv` is written as a block into a real `~/.config/zsh/.zshenv`, not linked, so profiles
+can add their own blocks to it. Edit it in the repo, then run `mise dot apply`.
+
+## 🔒 Personal data
+
+Per-machine files stay out of the repo (untracked, written on the machine itself):
+
+| File | Written by | Holds |
+|---|---|---|
+| `~/.config/git/config.local` | `scripts/git-identity.sh` | git name and email |
+| `~/.config/git/allowed_signers` | `scripts/git-identity.sh` | SSH signing key for your email |
+| `mise/miserc.local.toml` | `mise bootstrap --save-env` | this machine's profile |
  
 ## 🔧 FAQ
  

@@ -7,8 +7,15 @@ git = { target = "~/.config/git" }
 herdr = { target = "~/.config/herdr" }
 lazygit = { target = "~/.config/lazygit" }
 nvim = { target = "~/.config/nvim" }
-zsh = { target = "~/.config/zsh" }
+[dotfile_groups.zsh]
+target = "~/.config/zsh"
+
+[dotfile_groups.zsh.entries]
+"~/.config/zsh/.zshenv/shared" = { source = ".zshenv", template = "tera" }
 
 [dotfiles]
 "~/.ssh/config/shared" = { block = "Host *\n  SetEnv TERM=xterm-256color\n" }
-"~/.zshenv" = { content = "export ZDOTDIR=\"$HOME/.config/zsh\"\n" }
+"~/.zshenv" = { content = '''
+export ZDOTDIR="$HOME/.config/zsh"
+[[ -r $ZDOTDIR/.zshenv ]] && source $ZDOTDIR/.zshenv
+''' }
