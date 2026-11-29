@@ -1,0 +1,45 @@
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
+
+// shfmt and shellcheck don't support zsh; herdr overwrites its hook script
+local shell_glob = List("**/*.sh", "agents/scripts/*")
+local shell_exclude = List("agents/hooks/herdr-agent-state.sh")
+
+steps {
+  ["oxfmt"] = (Builtins.oxfmt) {
+    glob = List("**/*.toml", "**/*.yml", "**/*.yaml", "**/*.json", "**/*.json5", "**/*.md")
+    // written by lazy.nvim
+    exclude = List("nvim/lazy-lock.json")
+  }
+  ["shfmt"] = (Builtins.shfmt) {
+    match_any = null
+    glob = shell_glob
+    exclude = shell_exclude
+  }
+  ["shellcheck"] = (Builtins.shellcheck) {
+    match_any = null
+    glob = shell_glob
+    exclude = shell_exclude
+  }
+  ["stylua"] = (Builtins.stylua) {
+    glob = "nvim/**/*.lua"
+  }
+  ["ruff"] = (Builtins.ruff) {
+    glob = "agents/**/*.py"
+  }
+  ["ruff-format"] = (Builtins.ruff_format) {
+    glob = "agents/**/*.py"
+  }
+  ["actionlint"] = Builtins.actionlint
+  ["gitleaks"] = (Builtins.gitleaks) {
+    // the builtin scans the whole tree; scan only what is being committed
+    check = "gitleaks git --pre-commit --redact --staged --verbose --no-banner"
+  }
+  ["zsh-syntax"] {
+    glob = List("zsh/.z*", "zsh/**/*.zsh")
+    // antidote plugin list, not zsh
+    exclude = "zsh/.zsh_plugins.txt"
+    // zsh -n reads only its first file argument
+    check = "for f in {{files}}; do zsh -n \"$f\" || exit 1; done"
+  }
+}
