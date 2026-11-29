@@ -9,15 +9,24 @@ permissions:
 jobs:
   mise-install:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [personal, work]
     env:
-      # Same file real machines use as their global config
-      MISE_GLOBAL_CONFIG_FILE: ${{ github.workspace }}/mise/config.toml
+      # Same folder real machines link as ~/.config/mise: config.toml, config.<profile>.toml, conf.d/
+      MISE_CONFIG_DIR: ${{ github.workspace }}/mise
+      MISE_ENV: ${{ matrix.profile }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # avoids GitHub API rate limits
     steps:
       - uses: actions/checkout@v7
 
       # Runs `mise install`: fails on a missing version or bad checksum
       - uses: jdx/mise-action@v5
+
+      # Shows which config files were loaded for this profile
+      - name: Show config
+        run: mise config ls
 
       # Runs every program mise installed (no tool list to maintain). Catches binaries
       # that install but don't run: wrong arch/libc, renamed asset.
