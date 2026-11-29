@@ -28,3 +28,5 @@ _fzf_file_no_hidden() {
   zle reset-prompt
 }
 zle -N _fzf_file_no_hidden
+bindkey -M emacs '^F' _fzf_file_no_hidden
+bindkey -M viins '^F' _fzf_file_no_hidden
