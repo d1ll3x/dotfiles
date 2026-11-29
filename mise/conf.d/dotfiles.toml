@@ -15,4 +15,8 @@ target = "~/.config/zsh"
 
 [dotfiles]
 "~/.ssh/config/shared" = { block = "Host *\n  SetEnv TERM=xterm-256color\n" }
-"~/.zshenv" = { content = "export ZDOTDIR=\"$HOME/.config/zsh\"\n" }
+# zsh reads only one .zshenv: without a preset ZDOTDIR that is this one, so load ours from here
+"~/.zshenv" = { content = '''
+export ZDOTDIR="$HOME/.config/zsh"
+[[ -r $ZDOTDIR/.zshenv ]] && source $ZDOTDIR/.zshenv
+''' }
