@@ -62,82 +62,82 @@ def parse_fm:
 
 # note_folder ABS: the note folder of a direct .md child of it, else nothing.
 note_folder() {
-	local vault rel
-	vault=$(realpath -m -- "$VAULT")
-	[[ $1 == "$vault"/*/*.md ]] || return 0
-	rel=${1#"$vault"/}
-	[[ $rel == */*/* ]] && return 0
-	case ${rel%%/*} in "$FLEETING" | "$LITERATURE") echo "${rel%%/*}" ;; esac
+  local vault rel
+  vault=$(realpath -m -- "$VAULT")
+  [[ $1 == "$vault"/*/*.md ]] || return 0
+  rel=${1#"$vault"/}
+  [[ $rel == */*/* ]] && return 0
+  case ${rel%%/*} in "$FLEETING" | "$LITERATURE") echo "${rel%%/*}" ;; esac
 }
 
 # check_note ABS IS_NEW: note text on stdin → "name: problem; problem" or nothing.
 check_note() {
-	local folder name found
-	folder=$(note_folder "$1")
-	if [[ -z $folder ]]; then
-		cat >/dev/null
-		return 0
-	fi
-	name=${1##*/}
-	found=$(jq -Rsr --arg folder "$folder" --arg stem "${name%.*}" --arg is_new "$2" "$PROBLEMS")
-	[[ -z $found ]] || printf '%s: %s\n' "$name" "$found"
+  local folder name found
+  folder=$(note_folder "$1")
+  if [[ -z $folder ]]; then
+    cat >/dev/null
+    return 0
+  fi
+  name=${1##*/}
+  found=$(jq -Rsr --arg folder "$folder" --arg stem "${name%.*}" --arg is_new "$2" "$PROBLEMS")
+  [[ -z $found ]] || printf '%s: %s\n' "$name" "$found"
 }
 
 # bash_notes CMD: report lines for `obsidian create path=… content=…` commands.
 bash_notes() {
-	local seg w path content
-	local -a words
-	local -A seen
-	while IFS= read -r seg; do
-		mapfile -t words < <(shell_words "$seg")
-		((${#words[@]})) && [[ ${words[0]##*/} == obsidian ]] || continue
-		seen=()
-		for w in "${words[@]}"; do
-			case $w in
-			create) seen[create]=1 ;;
-			path=*) path=${w#path=} seen[path]=1 ;;
-			content=*) content=${w#content=} seen[content]=1 ;;
-			esac
-		done
-		[[ -v seen[create] && -v seen[path] && -v seen[content] ]] || continue
-		content=${content//\\n/$'\n'}
-		content=${content//\\t/$'\t'}
-		printf '%s' "$content" | check_note "$(realpath -m -- "$VAULT/$path")" true
-	done < <(sed -E 's/&&|\|\||[;|&]/\n/g' <<<"$1")
+  local seg w path content
+  local -a words
+  local -A seen
+  while IFS= read -r seg; do
+    mapfile -t words < <(shell_words "$seg")
+    ((${#words[@]})) && [[ ${words[0]##*/} == obsidian ]] || continue
+    seen=()
+    for w in "${words[@]}"; do
+      case $w in
+        create) seen[create]=1 ;;
+        path=*) path=${w#path=} seen[path]=1 ;;
+        content=*) content=${w#content=} seen[content]=1 ;;
+      esac
+    done
+    [[ -v seen[create] && -v seen[path] && -v seen[content] ]] || continue
+    content=${content//\\n/$'\n'}
+    content=${content//\\t/$'\t'}
+    printf '%s' "$content" | check_note "$(realpath -m -- "$VAULT/$path")" true
+  done < <(sed -E 's/&&|\|\||[;|&]/\n/g' <<<"$1")
 }
 
 main() {
-	local EVENT tool cwd raw abs report
-	EVENT=$(cat)
-	tool=$(ev .tool_name)
-	cwd=$(ev .cwd)
-	case $tool in
-	Write | Edit)
-		raw=$(ev .tool_input.file_path)
-		[[ -n $raw ]] || return 0
-		abs=$(abs_path "${cwd:-$PWD}" "$raw")
-		if [[ $tool == Write ]]; then
-			local new=true
-			[[ -e $abs ]] && new=false
-			report=$(jq -j '.tool_input.content // ""' <<<"$EVENT" | check_note "$abs" "$new")
-		else
-			[[ -e $abs ]] || return 0
-			report=$(jq -j --rawfile cur "$abs" '
+  local EVENT tool cwd raw abs report
+  EVENT=$(cat)
+  tool=$(ev .tool_name)
+  cwd=$(ev .cwd)
+  case $tool in
+    Write | Edit)
+      raw=$(ev .tool_input.file_path)
+      [[ -n $raw ]] || return 0
+      abs=$(abs_path "${cwd:-$PWD}" "$raw")
+      if [[ $tool == Write ]]; then
+        local new=true
+        [[ -e $abs ]] && new=false
+        report=$(jq -j '.tool_input.content // ""' <<<"$EVENT" | check_note "$abs" "$new")
+      else
+        [[ -e $abs ]] || return 0
+        report=$(jq -j --rawfile cur "$abs" '
 				(.tool_input.old_string // "") as $old | (.tool_input.new_string // "") as $new
 				| if $old == "" then $new + $cur
 				  elif .tool_input.replace_all then $cur | split($old) | join($new)
 				  else ($cur | split($old)) as $p
 				  | if ($p | length) < 2 then $cur else $p[0] + $new + ($p[1:] | join($old)) end
 				  end' <<<"$EVENT" | check_note "$abs" false)
-		fi
-		;;
-	Bash) report=$(bash_notes "$(ev .tool_input.command)") ;;
-	*) return 0 ;;
-	esac
-	[[ -n $report ]] || return 0
+      fi
+      ;;
+    Bash) report=$(bash_notes "$(ev .tool_input.command)") ;;
+    *) return 0 ;;
+  esac
+  [[ -n $report ]] || return 0
 
-	hook_log BLOCKED tool "$tool" notes:json "$(jq -Rnc '[inputs]' <<<"$report")" session_id "$(ev .session_id)"
-	pre_tool_deny "obsidian-note-format: $(jq -Rnr '[inputs] | join(" | ")' <<<"$report"). The shapes are in ~/.agents/docs/notes.md → Notes by Claude; fix the note and write it again."
+  hook_log BLOCKED tool "$tool" notes:json "$(jq -Rnc '[inputs]' <<<"$report")" session_id "$(ev .session_id)"
+  pre_tool_deny "obsidian-note-format: $(jq -Rnr '[inputs] | join(" | ")' <<<"$report"). The shapes are in ~/.agents/docs/notes.md → Notes by Claude; fix the note and write it again."
 }
 
 main

@@ -9,29 +9,29 @@
 set -euo pipefail
 
 usage() {
-	echo "usage: git bclone <url> [-d <dir>] [branch...]" >&2
-	exit 2
+  echo "usage: git bclone <url> [-d <dir>] [branch...]" >&2
+  exit 2
 }
 [[ $# -ge 1 && $1 != -* ]] || usage
 url=$1
 shift
 dir=
 if [[ ${1:-} == -d ]]; then
-	[[ $# -ge 2 ]] || usage
-	dir=$2
-	shift 2
+  [[ $# -ge 2 ]] || usage
+  dir=$2
+  shift 2
 fi
 
 if [[ -z $dir ]]; then
-	# Resolves insteadOf shortcuts such as gh:owner/repo
-	full=$(git ls-remote --get-url "$url")
-	path=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#^/+##; s#\.git/?$##' <<<"$full")
-	root=$(git config --path ghq.root || true)
-	if [[ -n $root ]]; then dir=$root/$path; else dir=$PWD/${path##*/}; fi
+  # Resolves insteadOf shortcuts such as gh:owner/repo
+  full=$(git ls-remote --get-url "$url")
+  path=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#^/+##; s#\.git/?$##' <<<"$full")
+  root=$(git config --path ghq.root || true)
+  if [[ -n $root ]]; then dir=$root/$path; else dir=$PWD/${path##*/}; fi
 fi
 [[ ! -e $dir ]] || {
-	echo "git bclone: $dir already exists" >&2
-	exit 1
+  echo "git bclone: $dir already exists" >&2
+  exit 1
 }
 
 mkdir -p "$dir"
@@ -56,8 +56,8 @@ git -C "$dir/$trunk" config --worktree pull.ff only
 git -C "$dir/$trunk" config --worktree rebase.autoStash false
 
 for b in "$@"; do
-	# An existing origin/<b> becomes a local branch that tracks it
-	g worktree add --quiet "$dir/${b//\//-}" "$b" >&2
+  # An existing origin/<b> becomes a local branch that tracks it
+  g worktree add --quiet "$dir/${b//\//-}" "$b" >&2
 done
 
 echo "$dir"

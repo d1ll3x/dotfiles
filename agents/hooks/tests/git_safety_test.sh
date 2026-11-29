@@ -29,12 +29,12 @@ stop_event() { jq -cn '{hook_event_name: "Stop", stop_hook_active: false, sessio
 
 # expect WANT(deny|allow|block) NAME HOOK EVENT
 expect() {
-	local want=$1 name=$2 hook=$3 out got
-	out=$(HOOK_SAFETY_LEVEL=strict bash "$HOOKS/$hook" <<<"$4")
-	got=$(jq -r '.hookSpecificOutput.permissionDecision // .decision // "allow"' <<<"${out:-{\}}")
-	if [[ $got == "$want" ]]; then return; fi
-	FAILS=$((FAILS + 1))
-	printf 'FAIL %s: want %s, got %s\n  %s\n' "$name" "$want" "$got" "$out"
+  local want=$1 name=$2 hook=$3 out got
+  out=$(HOOK_SAFETY_LEVEL=strict bash "$HOOKS/$hook" <<<"$4")
+  got=$(jq -r '.hookSpecificOutput.permissionDecision // .decision // "allow"' <<<"${out:-{\}}")
+  if [[ $got == "$want" ]]; then return; fi
+  FAILS=$((FAILS + 1))
+  printf 'FAIL %s: want %s, got %s\n  %s\n' "$name" "$want" "$got" "$out"
 }
 safety() { expect "$1" "git_safety: $2" git_safety.sh "$(bash_event "$2" "${3:-$TMP/repo}")"; }
 
@@ -83,10 +83,10 @@ pr allow 'uncommitted work: mid-task'
 g -C "$WT" add README.md && g -C "$WT" commit -qm 'feat: x'
 pr block 'committed, not pushed'
 expect allow 'require_pr: stop_hook_active' require_pr.sh \
-	"$(stop_event | jq -c '.stop_hook_active = true')"
+  "$(stop_event | jq -c '.stop_hook_active = true')"
 
 if ((FAILS)); then
-	printf '%d failed\n' "$FAILS"
-	exit 1
+  printf '%d failed\n' "$FAILS"
+  exit 1
 fi
 echo 'all passed'
