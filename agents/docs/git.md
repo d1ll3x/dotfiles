@@ -30,7 +30,7 @@ These are the only five prefixes. Do not use agent-source prefixes such as `clau
 
 `<wt-root>` depends on the repo's layout:
 
-- Bare layout (`<container>/.bare` holds the git data, `<container>/.git` points to it, `main` is checked out at `<container>/main`): `<wt-root>` is `<container>`, so task worktrees sit next to `main/`. Run git commands from `<container>/main`.
+- Bare layout (`<container>/.bare` holds the git data, `<container>/.git` points to it, `main` is checked out at `<container>/main`): `<wt-root>` is `<container>`, so task worktrees sit next to `main/`. Run git commands from `<container>/main`. Create one with `git bclone <url> [-d <dir>] [branch...]` (`~/.agents/scripts/git-bclone`): it clones into `<ghq.root>/<host>/<owner>/<repo>` (or `-d <dir>`), sets up trunk as pull-only and adds a worktree for each existing remote branch given.
 - Normal clone: `<wt-root>` is `~/worktrees/<repo>`.
 
 The main checkout stays on `main`; the `require_worktree` hook denies edits there. The `require_pr` hook won't let a session stop while a worktree it edited has committed work without a pull request.
