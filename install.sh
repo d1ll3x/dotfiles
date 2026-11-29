@@ -4,15 +4,15 @@ set -euo pipefail
 repo=https://github.com/d1ll3x/dotfiles.git
 dir=$HOME/projects/github.com/d1ll3x/dotfiles
 
-if ! command -v git >/dev/null; then
+if ! command -v git >/dev/null || ! command -v curl >/dev/null; then
   if command -v pacman >/dev/null; then
-    sudo pacman -Syu --needed --noconfirm git
+    sudo pacman -Syu --needed --noconfirm git curl
   elif command -v apt-get >/dev/null; then
-    sudo apt-get update && sudo apt-get install -y git
+    sudo apt-get update && sudo apt-get install -y git curl
   elif command -v dnf >/dev/null; then
-    sudo dnf install -y git
+    sudo dnf install -y git curl
   else
-    echo "No pacman, apt-get or dnf found: install git yourself" >&2
+    echo "No pacman, apt-get or dnf found: install git and curl yourself" >&2
     exit 1
   fi
 fi
