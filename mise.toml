@@ -1,0 +1,9 @@
+[tools]
+actionlint = "1.7.12"
+"aqua:oxc-project/oxc/oxfmt" = "0.80.0"
+gitleaks = "8.30.1"
+hk = "2.14.0"
+ruff = "0.17.6"
+shellcheck = "0.11.0"
+shfmt = "3.14.1"
+stylua = "2.6.0"
