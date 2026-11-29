@@ -11,7 +11,4 @@ zsh = { target = "~/.config/zsh" }
 
 [dotfiles]
 "~/.ssh/config/shared" = { block = "Host *\n  SetEnv TERM=xterm-256color\n" }
-# Line edits, not whole-file: anything else in ~/.zshenv is kept
-"~/.zshenv/zdotdir" = { line = 'export ZDOTDIR="$HOME/.config/zsh"', position = "prepend" }
-# zsh reads only one .zshenv: without a preset ZDOTDIR that is ~/.zshenv, so chain to ours
-"~/.zshenv/source" = { line = '[[ -r $ZDOTDIR/.zshenv ]] && source $ZDOTDIR/.zshenv', position = "append" }
+"~/.zshenv" = { content = "export ZDOTDIR=\"$HOME/.config/zsh\"\n" }
