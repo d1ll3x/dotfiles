@@ -7,7 +7,8 @@ git = { target = "~/.config/git" }
 herdr = { target = "~/.config/herdr" }
 lazygit = { target = "~/.config/lazygit" }
 nvim = { target = "~/.config/nvim" }
-zsh = { target = "~/.config/zsh" }
+# .zshenv is written as a block, not linked: profiles add their own blocks to it
+zsh = { target = "~/.config/zsh", entries = { "~/.config/zsh/.zshenv/shared" = { source = ".zshenv", template = "tera" } } }
 
 [dotfiles]
 "~/.ssh/config/shared" = { block = "Host *\n  SetEnv TERM=xterm-256color\n" }

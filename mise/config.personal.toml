@@ -7,7 +7,7 @@ minimum_release_age_excludes = ["claude"]
 claude = "latest"
 
 [dotfiles]
-# In .zshenv.local, not ~/.zshenv: read by every zsh, even with ZDOTDIR preset in /etc/zsh/zshenv
-"~/.config/zsh/.zshenv.local/bitwarden" = { block = '''
+# Inline in ~/.config/zsh/.zshenv, which every zsh reads, so git SSH signing gets it too
+"~/.config/zsh/.zshenv/bitwarden" = { block = '''
 [[ -z $WSL_DISTRO_NAME ]] && export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"
 ''' }
