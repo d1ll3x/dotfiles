@@ -40,6 +40,17 @@ Pinned tools are updated by [Renovate](https://docs.renovatebot.com/modules/mana
 in `mise/mise.lock`. Minor and patch bumps merge automatically once CI passes; majors wait for review.
 AI tools (`claude`, `copilot`) stay on `latest`.
 
+## ✅ Code checks
+
+[hk](https://hk.jdx.dev) formats, lints and scans for secrets on commit (`hk.pkl`) and runs the tests on push.
+Its tools are pinned in the root `mise.toml`. Once per checkout:
+
+```sh
+mise install && hk install --mise
+```
+
+Day to day: `mise run fmt`, `mise run lint`, `mise run test`.
+
 ## 🔧 FAQ
 
 | Task                          | Command                                                                                                                                                                             |
