@@ -1,5 +1,8 @@
 # ~/.config/zsh/.zshrc
 
+# GPG
+export GPG_TTY=$(tty)
+
 # Tool manager
 eval "$(mise activate zsh)"
 
