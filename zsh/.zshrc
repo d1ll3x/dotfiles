@@ -3,6 +3,9 @@
 # Tool manager
 eval "$(mise activate zsh)"
 
+# GPG
+export GPG_TTY=$(tty)
+
 # Zstyle plugin customizations
 source $ZDOTDIR/.zstyles
 

@@ -10,9 +10,6 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export EDITOR="nvim"
 export VISUAL="nvim"
 
-# GPG
-export GPG_TTY=$(tty)
-
 # Starship
 export STARSHIP_CONFIG="$ZDOTDIR/starship.toml"
 
