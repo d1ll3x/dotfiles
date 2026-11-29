@@ -43,3 +43,13 @@ steps {
     check = "for f in {{files}}; do zsh -n \"$f\" || exit 1; done"
   }
 }
+
+hooks {
+  ["pre-push"] {
+    steps {
+      ["test"] {
+        check = "mise run test"
+      }
+    }
+  }
+}

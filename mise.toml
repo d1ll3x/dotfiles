@@ -13,3 +13,6 @@ run = "hk check --all"
 
 [tasks.fmt]
 run = "hk fix --all"
+
+[tasks.test]
+run = ["bash agents/hooks/tests/git_safety_test.sh", "python3 agents/hooks/tests/test_git_hooks.py"]
