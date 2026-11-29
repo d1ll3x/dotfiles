@@ -7,7 +7,6 @@ minimum_release_age_excludes = ["claude"]
 claude = "latest"
 
 [dotfiles]
-# Inline in ~/.config/zsh/.zshenv: no extra local file
 "~/.config/zsh/.zshenv/bitwarden" = { block = '''
 export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"
 ''' }
