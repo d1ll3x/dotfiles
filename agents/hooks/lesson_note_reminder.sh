@@ -17,8 +17,8 @@ MAX_TRANSCRIPT_BYTES=$((6 * 1024 * 1024))
 
 # record_writes TRANSCRIPT: epoch seconds of each tool call that writes a learning record.
 record_writes() {
-	[[ -f $1 ]] || return 0
-	tail -c "$MAX_TRANSCRIPT_BYTES" -- "$1" | jq -Rr '
+  [[ -f $1 ]] || return 0
+  tail -c "$MAX_TRANSCRIPT_BYTES" -- "$1" | jq -Rr '
 		def record: test("learning-records/[^\\s\"'\'']+\\.md");
 		fromjson? | select(type == "object" and .type == "assistant")
 		| .timestamp as $ts | (.message.content? // empty)
@@ -33,37 +33,37 @@ record_writes() {
 
 # recap_written_since EPOCH: a literature note tagged `lesson` modified at or after EPOCH.
 recap_written_since() {
-	local note
-	[[ -d $LITERATURE ]] || return 1
-	for note in "$LITERATURE"/*.md; do
-		[[ -f $note ]] || continue
-		(($(stat -c %Y -- "$note") >= $1)) || continue
-		awk 'NR > 1 && /^---/ {exit} {print}' "$note" | grep -qE '^\s+-\s+lesson\s*$' && return 0
-	done
-	return 1
+  local note
+  [[ -d $LITERATURE ]] || return 1
+  for note in "$LITERATURE"/*.md; do
+    [[ -f $note ]] || continue
+    (($(stat -c %Y -- "$note") >= $1)) || continue
+    awk 'NR > 1 && /^---/ {exit} {print}' "$note" | grep -qE '^\s+-\s+lesson\s*$' && return 0
+  done
+  return 1
 }
 
 main() {
-	local EVENT session stamps count latest seen
-	EVENT=$(cat)
-	[[ $(ev .stop_hook_active) == true ]] && return 0
-	session=$(ev .session_id)
-	stamps=$(record_writes "$(ev .transcript_path)")
-	[[ -n $stamps ]] || return 0
-	count=$(wc -l <<<"$stamps")
-	latest=$(sort -n <<<"$stamps" | tail -1)
-	recap_written_since "$latest" && return 0
+  local EVENT session stamps count latest seen
+  EVENT=$(cat)
+  [[ $(ev .stop_hook_active) == true ]] && return 0
+  session=$(ev .session_id)
+  stamps=$(record_writes "$(ev .transcript_path)")
+  [[ -n $stamps ]] || return 0
+  count=$(wc -l <<<"$stamps")
+  latest=$(sort -n <<<"$stamps" | tail -1)
+  recap_written_since "$latest" && return 0
 
-	seen=0
-	[[ -f $STATE ]] && seen=$(jq --arg s "$session" '.[$s] // 0' "$STATE")
-	((seen < count)) || return 0
-	mkdir -p "$(dirname "$STATE")"
-	{ [[ -f $STATE ]] && cat "$STATE" || echo '{}'; } |
-		jq -c --arg s "$session" --argjson n "$count" '.[$s] = $n' >"$STATE.tmp"
-	mv "$STATE.tmp" "$STATE"
+  seen=0
+  [[ -f $STATE ]] && seen=$(jq --arg s "$session" '.[$s] // 0' "$STATE")
+  ((seen < count)) || return 0
+  mkdir -p "$(dirname "$STATE")"
+  { [[ -f $STATE ]] && cat "$STATE" || echo '{}'; } |
+    jq -c --arg s "$session" --argjson n "$count" '.[$s] = $n' >"$STATE.tmp"
+  mv "$STATE.tmp" "$STATE"
 
-	hook_log REMIND session_id "$session" records:json "$count"
-	stop_block "lesson-note-reminder: this session wrote a learning record, and no lesson recap has been written since. Write one now: read ~/.agents/docs/notes.md → Lesson recap. If the lesson isn't finished yet, say so in one line and stop."
+  hook_log REMIND session_id "$session" records:json "$count"
+  stop_block "lesson-note-reminder: this session wrote a learning record, and no lesson recap has been written since. Write one now: read ~/.agents/docs/notes.md → Lesson recap. If the lesson isn't finished yet, say so in one line and stop."
 }
 
 main

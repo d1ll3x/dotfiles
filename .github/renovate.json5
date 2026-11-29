@@ -1,23 +1,23 @@
 {
-  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
-  extends: ['config:recommended', ':semanticCommits', ':semanticCommitTypeAll(chore)'],
-  branchPrefix: 'chore/',
-  enabledManagers: ['mise'],
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
+  branchPrefix: "chore/",
+  enabledManagers: ["mise"],
   // Skip releases that get pulled right after publishing.
-  minimumReleaseAge: '3 days',
+  minimumReleaseAge: "3 days",
   packageRules: [
     {
       // One PR for every minor/patch tool bump, merged once CI passes.
       // Majors stay separate and manual.
-      matchManagers: ['mise'],
-      matchUpdateTypes: ['minor', 'patch'],
-      groupName: 'mise tools',
-      groupSlug: 'mise-tools',
+      matchManagers: ["mise"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "mise tools",
+      groupSlug: "mise-tools",
       automerge: true,
     },
     {
       // Majors wait on the Dependency Dashboard until approved there.
-      matchUpdateTypes: ['major'],
+      matchUpdateTypes: ["major"],
       dependencyDashboardApproval: true,
     },
   ],

@@ -1,0 +1,12 @@
+root = true
+
+# read by shfmt
+[*.sh]
+indent_style = space
+indent_size = 2
+switch_case_indent = true
+
+[agents/scripts/*]
+indent_style = space
+indent_size = 2
+switch_case_indent = true

@@ -40,15 +40,26 @@ Pinned tools are updated by [Renovate](https://docs.renovatebot.com/modules/mana
 in `mise/mise.lock`. Minor and patch bumps merge automatically once CI passes; majors wait for review.
 AI tools (`claude`, `copilot`) stay on `latest`.
 
+## ✅ Code checks
+
+[hk](https://hk.jdx.dev) formats, lints and scans for secrets on commit (`hk.pkl`) and runs the tests on push.
+Its tools are pinned in the root `mise.toml`. Once per checkout:
+
+```sh
+mise install && hk install --mise
+```
+
+Day to day: `mise run fmt`, `mise run lint`, `mise run test`.
+
 ## 🔧 FAQ
 
-| Task | Command |
-|---|---|
-| Add a file to an existing app | `mise dot add --group nvim ~/.config/nvim/lua/plugins/foo.lua` |
-| Add a new app | `mkdir <repo>/foo`, add `foo = { target = "~/.config/foo" }` to `mise/conf.d/dotfiles.toml`, then `mise dot add --group foo ~/.config/foo/config` |
-| Add a tool for every machine | `mise use -g --pin <tool>` |
-| Add a profile-only tool | add it to `mise/config.<profile>.toml` |
-| Update this machine | `mise run update` |
-| See what's out of sync | `mise dot status` |
-| Put an agent script on PATH | add it to `agents/scripts/`, `chmod +x` it, then add `"~/.local/bin/<name>" = { source = "scripts/<name>" }` under `[dotfile_groups.agents.entries]` in `mise/conf.d/dotfiles.toml` |
-| Remove an agent script | delete it and change its entry to `"~/.local/bin/<name>" = { mode = "absent" }`: `mise dot apply` does not prune removed entries |
+| Task                          | Command                                                                                                                                                                             |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add a file to an existing app | `mise dot add --group nvim ~/.config/nvim/lua/plugins/foo.lua`                                                                                                                      |
+| Add a new app                 | `mkdir <repo>/foo`, add `foo = { target = "~/.config/foo" }` to `mise/conf.d/dotfiles.toml`, then `mise dot add --group foo ~/.config/foo/config`                                   |
+| Add a tool for every machine  | `mise use -g --pin <tool>`                                                                                                                                                          |
+| Add a profile-only tool       | add it to `mise/config.<profile>.toml`                                                                                                                                              |
+| Update this machine           | `mise run update`                                                                                                                                                                   |
+| See what's out of sync        | `mise dot status`                                                                                                                                                                   |
+| Put an agent script on PATH   | add it to `agents/scripts/`, `chmod +x` it, then add `"~/.local/bin/<name>" = { source = "scripts/<name>" }` under `[dotfile_groups.agents.entries]` in `mise/conf.d/dotfiles.toml` |
+| Remove an agent script        | delete it and change its entry to `"~/.local/bin/<name>" = { mode = "absent" }`: `mise dot apply` does not prune removed entries                                                    |

@@ -6,7 +6,10 @@
 # Usage: git wt <type>/<name>    (prints the worktree path)
 set -euo pipefail
 
-[[ $# -eq 1 && $1 != -* ]] || { echo "usage: git wt <type>/<name>" >&2; exit 2; }
+[[ $# -eq 1 && $1 != -* ]] || {
+  echo "usage: git wt <type>/<name>" >&2
+  exit 2
+}
 branch=$1
 python3 "$HOME/.agents/hooks/conventions.py" branch "$branch"
 

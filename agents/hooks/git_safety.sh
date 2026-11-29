@@ -33,19 +33,19 @@ PROTECTED_REF='[\s:](?:refs/heads/)?(?:main|master)(?=\s|$)'
 
 # level|id|on_protected_branch_only|reason|PCRE matched against one segment
 RULES=(
-	"strict|force-push|0|Force-pushing is not allowed|${GIT}push\b.*\s(?:--force(?!-with-lease|-if-includes)|-f)\b"
-	"high|push-protected|0|Pushing to main/master is not allowed|${GIT}push\b.*${PROTECTED_REF}"
-	"high|branch-delete-protected|0|Deleting a protected branch is not allowed|${GIT}branch\s+.*(?:-[dD]|--delete)\s+(?:main|master)(?=\s|$)"
-	"high|commit-on-protected|1|Committing directly on {branch} is not allowed|${GIT}commit\b"
-	"high|merge-on-protected|1|Merging into {branch} is not allowed|${GIT}merge\b"
-	"high|rebase-on-protected|1|Rebasing {branch} is not allowed|${GIT}rebase\b"
-	"high|reset-on-protected|1|Resetting {branch} is not allowed|${GIT}reset\b"
-	"high|push-on-protected|1|Pushing from {branch} is not allowed|${GIT}push\b"
-	"high|gh-pr-merge|0|Merging PRs via gh CLI is not allowed|\bgh\s+pr\s+merge\b"
-	"high|gh-pr-close|0|Closing PRs via gh CLI is not allowed|\bgh\s+pr\s+close\b"
-	"high|gh-issue-close|0|Closing issues via gh CLI is not allowed|\bgh\s+issue\s+close\b"
-	"high|gh-release-delete|0|Deleting releases via gh CLI is not allowed|\bgh\s+release\s+delete\b"
-	"high|gh-repo-delete|0|Deleting repos via gh CLI is not allowed|\bgh\s+repo\s+delete\b"
+  "strict|force-push|0|Force-pushing is not allowed|${GIT}push\b.*\s(?:--force(?!-with-lease|-if-includes)|-f)\b"
+  "high|push-protected|0|Pushing to main/master is not allowed|${GIT}push\b.*${PROTECTED_REF}"
+  "high|branch-delete-protected|0|Deleting a protected branch is not allowed|${GIT}branch\s+.*(?:-[dD]|--delete)\s+(?:main|master)(?=\s|$)"
+  "high|commit-on-protected|1|Committing directly on {branch} is not allowed|${GIT}commit\b"
+  "high|merge-on-protected|1|Merging into {branch} is not allowed|${GIT}merge\b"
+  "high|rebase-on-protected|1|Rebasing {branch} is not allowed|${GIT}rebase\b"
+  "high|reset-on-protected|1|Resetting {branch} is not allowed|${GIT}reset\b"
+  "high|push-on-protected|1|Pushing from {branch} is not allowed|${GIT}push\b"
+  "high|gh-pr-merge|0|Merging PRs via gh CLI is not allowed|\bgh\s+pr\s+merge\b"
+  "high|gh-pr-close|0|Closing PRs via gh CLI is not allowed|\bgh\s+pr\s+close\b"
+  "high|gh-issue-close|0|Closing issues via gh CLI is not allowed|\bgh\s+issue\s+close\b"
+  "high|gh-release-delete|0|Deleting releases via gh CLI is not allowed|\bgh\s+release\s+delete\b"
+  "high|gh-repo-delete|0|Deleting repos via gh CLI is not allowed|\bgh\s+repo\s+delete\b"
 )
 
 # Print lines, skipping heredoc bodies (the `<<EOF` line itself stays). `<<<` is a
@@ -69,59 +69,59 @@ segments() { awk "$STRIP_HEREDOCS" <<<"$1" | sed -E 's/&&|\|\||;|\|/\n/g'; }
 # resolve_dir BASE PATH: absolute PATH as seen from BASE; empty when it can't be known
 # statically (unknown BASE for a relative path, `cd -`, variables other than HOME).
 resolve_dir() {
-	local base=$1 path=${2//[\"\']/}
-	path=${path/#\~/$HOME}
-	path=${path/#\$\{HOME\}/$HOME}
-	path=${path/#\$HOME/$HOME}
-	if [[ $path == - || $path == *'$'* ]]; then
-		return
-	elif [[ $path == /* ]]; then
-		printf '%s' "$path"
-	elif [[ -n $base ]]; then
-		printf '%s/%s' "$base" "$path"
-	fi
+  local base=$1 path=${2//[\"\']/}
+  path=${path/#\~/$HOME}
+  path=${path/#\$\{HOME\}/$HOME}
+  path=${path/#\$HOME/$HOME}
+  if [[ $path == - || $path == *'$'* ]]; then
+    return
+  elif [[ $path == /* ]]; then
+    printf '%s' "$path"
+  elif [[ -n $base ]]; then
+    printf '%s/%s' "$base" "$path"
+  fi
 }
 
 # check CMD CWD: print "id<TAB>level<TAB>reason" for the first violation, nothing if allowed.
 check() {
-	local seg dir=$2 rule level id branch_only reason regex git_dir branch
-	while IFS= read -r seg; do
-		if [[ $seg =~ ^[[:space:]\(\{]*(cd|pushd)[[:space:]]+([^[:space:]]+)[[:space:]]*$ ]]; then
-			dir=$(resolve_dir "$dir" "${BASH_REMATCH[2]}")
-			continue
-		fi
-		for rule in "${RULES[@]}"; do
-			IFS='|' read -r level id branch_only reason regex <<<"$rule"
-			((RANK[$level] <= RANK[$SAFETY_LEVEL])) || continue
-			grep -qP -- "$regex" <<<"$seg" || continue
-			if ((branch_only)); then
-				git_dir=$dir
-				if [[ $seg =~ git[[:space:]]+-C[[:space:]]+([^[:space:]]+) ]]; then
-					git_dir=$(resolve_dir "$dir" "${BASH_REMATCH[1]}")
-				fi
-				branch=$(branch_of "$git_dir")
-				is_protected "$branch" || continue
-				reason=${reason//\{branch\}/$branch}
-			fi
-			printf '%s\t%s\t%s\n' "$id" "$level" "$reason"
-			return
-		done
-	done < <(segments "$1")
+  local seg dir=$2 rule level id branch_only reason regex git_dir branch
+  while IFS= read -r seg; do
+    if [[ $seg =~ ^[[:space:]\(\{]*(cd|pushd)[[:space:]]+([^[:space:]]+)[[:space:]]*$ ]]; then
+      dir=$(resolve_dir "$dir" "${BASH_REMATCH[2]}")
+      continue
+    fi
+    for rule in "${RULES[@]}"; do
+      IFS='|' read -r level id branch_only reason regex <<<"$rule"
+      ((RANK[$level] <= RANK[$SAFETY_LEVEL])) || continue
+      grep -qP -- "$regex" <<<"$seg" || continue
+      if ((branch_only)); then
+        git_dir=$dir
+        if [[ $seg =~ git[[:space:]]+-C[[:space:]]+([^[:space:]]+) ]]; then
+          git_dir=$(resolve_dir "$dir" "${BASH_REMATCH[1]}")
+        fi
+        branch=$(branch_of "$git_dir")
+        is_protected "$branch" || continue
+        reason=${reason//\{branch\}/$branch}
+      fi
+      printf '%s\t%s\t%s\n' "$id" "$level" "$reason"
+      return
+    done
+  done < <(segments "$1")
 }
 
 main() {
-	local event cmd cwd hit id level reason
-	event=$(cat)
-	[[ $(jq -r '.tool_name // ""' <<<"$event") == Bash ]] || return 0
-	cmd=$(jq -r '.tool_input.command // ""' <<<"$event")
-	cwd=$(jq -r '.cwd // ""' <<<"$event")
-	hit=$(check "$cmd" "${cwd:-$PWD}")
-	[[ -n $hit ]] || return 0
-	IFS=$'\t' read -r id level reason <<<"$hit"
-	hook_log BLOCKED id "$id" priority "$level" cmd "$cmd" cwd "$cwd" \
-		session_id "$(jq -r '.session_id // ""' <<<"$event")" \
-		permission_mode "$(jq -r '.permission_mode // ""' <<<"$event")"
-	pre_tool_deny "${EMOJI[$level]} [$id] $reason"
+  local event cmd cwd hit id level reason
+  event=$(cat)
+  [[ $(jq -r '.tool_name // ""' <<<"$event") == Bash ]] || return 0
+  cmd=$(jq -r '.tool_input.command // ""' <<<"$event")
+  cwd=$(jq -r '.cwd // ""' <<<"$event")
+  hit=$(check "$cmd" "${cwd:-$PWD}")
+  [[ -n $hit ]] || return 0
+  IFS=$'\t' read -r id level reason <<<"$hit"
+  hook_log BLOCKED id "$id" priority "$level" cmd "$cmd" cwd "$cwd" \
+    session_id "$(jq -r '.session_id // ""' <<<"$event")" \
+    permission_mode "$(jq -r '.permission_mode // ""' <<<"$event")"
+  pre_tool_deny "${EMOJI[$level]} [$id] $reason"
 }
 
 main
