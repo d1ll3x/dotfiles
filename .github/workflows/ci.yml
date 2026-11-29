@@ -23,8 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Runs `mise install`: fails on a missing version or bad checksum
+      # The action would run `mise install --locked`, which fails on the profile tools that
+      # stay on `latest` (their lockfiles are untracked), so install separately.
       - uses: jdx/mise-action@v5
+        with:
+          install: false
+
+      # Fails on a missing version or a checksum that differs from mise.lock
+      - name: Install tools
+        run: mise install
 
       # Shows which config files were loaded for this profile
       - name: Show config
