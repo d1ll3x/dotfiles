@@ -16,13 +16,13 @@ A task branch is one per task, always checked out in its own worktree at `<wt-ro
 
 [Conventional Branch](https://conventionalbranch.org/): `<prefix>/<slug>`, where the prefix states the branch's purpose:
 
-| Prefix | Purpose |
-|---|---|
-| `feat/` | new feature |
-| `fix/` | bug fix |
-| `hotfix/` | urgent fix to what's already deployed |
+| Prefix     | Purpose                                                     |
+| ---------- | ----------------------------------------------------------- |
+| `feat/`    | new feature                                                 |
+| `fix/`     | bug fix                                                     |
+| `hotfix/`  | urgent fix to what's already deployed                       |
 | `release/` | release preparation; slug is the version (`release/v1.2.0`) |
-| `chore/` | everything else: docs, deps, config, refactors, CI |
+| `chore/`   | everything else: docs, deps, config, refactors, CI          |
 
 These are the only five prefixes. Do not use agent-source prefixes such as `claude/` or `ai/`, because the prefix records purpose, not authorship.
 

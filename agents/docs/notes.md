@@ -9,11 +9,11 @@ Obsidian (`~/Documents/zettelkasten`) is Dylan's **second brain**: it holds what
 
 Claude writes three kinds of note, each in its own folder and in the shape of its template in `900-templates/`. Permanent notes are Dylan's own writing, which he builds from these.
 
-| Kind | Folder | Template | Tags |
-| --- | --- | --- | --- |
+| Kind            | Folder                  | Template           | Tags                                                     |
+| --------------- | ----------------------- | ------------------ | -------------------------------------------------------- |
 | Troubleshooting | `110-literature-notes/` | `Literature Notes` | `zettelkasten/literature`, `troubleshooting`, topic tags |
-| Lesson recap | `110-literature-notes/` | `Literature Notes` | `zettelkasten/literature`, `lesson`, topic tags |
-| Idea capture | `100-fleeting-notes/` | `Fleeting Notes` | `zettelkasten/fleeting`, `todo`, topic tags |
+| Lesson recap    | `110-literature-notes/` | `Literature Notes` | `zettelkasten/literature`, `lesson`, topic tags          |
+| Idea capture    | `100-fleeting-notes/`   | `Fleeting Notes`   | `zettelkasten/fleeting`, `todo`, topic tags              |
 
 ### Format
 
@@ -30,11 +30,15 @@ Tags:
 Related:
   - "[[<related note>]]"
 ---
+
 # <Title>
+
 <body>
 
 ---
+
 # References
+
 - <commit, PR or issue URL from this session>
 - <docs the note relied on>
 ```

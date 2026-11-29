@@ -18,6 +18,7 @@ Run from the task's worktree. One objective per PR; move anything else to its ow
    ```
 
    When `gh pr view --json url,state` already shows an `OPEN` PR, run `gh pr edit --title <title> --body-file <file>` instead. On a `pr-size` warning, tell the user the size and where the PR could split.
+
 6. **Verified.** `gh pr view --json url,title,baseRefName` shows the intended title and base, and `gh pr checks` is read. Fix failing checks with new commits on the same branch.
 
 Done when the user has the PR URL and the state of its checks. The user merges.
