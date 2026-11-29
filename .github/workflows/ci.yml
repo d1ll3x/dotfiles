@@ -19,6 +19,8 @@ jobs:
       # Same folder real machines link as ~/.config/mise: config.toml, config.<profile>.toml, conf.d/
       MISE_CONFIG_DIR: ${{ github.workspace }}/mise
       MISE_ENV: ${{ matrix.profile }}
+      # The project tools in the root mise.toml are installed and run by the checks job
+      MISE_IGNORED_CONFIG_PATHS: ${{ github.workspace }}/mise.toml
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # avoids GitHub API rate limits
     steps:
       - uses: actions/checkout@v7
