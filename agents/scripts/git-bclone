@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# git bclone: clone a repo into the bare layout from ~/.agents/docs/git.md "Branches":
+#   <container>/.bare   git data
+#   <container>/.git    file pointing to .bare
+#   <container>/main    trunk worktree (pull-only)
+#   <container>/<b>     one worktree per extra branch, / replaced by -
+# <container> defaults to <ghq.root>/<host>/<owner>/<repo>, else ./<repo>.
+# Usage: git bclone <url> [-d <dir>] [branch...]    (prints the container path)
+set -euo pipefail
+
+usage() { echo "usage: git bclone <url> [-d <dir>] [branch...]" >&2; exit 2; }
+[[ $# -ge 1 && $1 != -* ]] || usage
+url=$1; shift
+dir=
+if [[ ${1:-} == -d ]]; then
+  [[ $# -ge 2 ]] || usage
+  dir=$2; shift 2
+fi
+
+if [[ -z $dir ]]; then
+  # Resolves insteadOf shortcuts such as gh:owner/repo
+  full=$(git ls-remote --get-url "$url")
+  path=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#^/+##; s#\.git/?$##' <<<"$full")
+  root=$(git config --path ghq.root || true)
+  if [[ -n $root ]]; then dir=$root/$path; else dir=$PWD/${path##*/}; fi
+fi
+[[ ! -e $dir ]] || { echo "git bclone: $dir already exists" >&2; exit 1; }
+
+mkdir -p "$dir"
+dir=$(cd "$dir" && pwd)
+# --single-branch: only trunk becomes a local branch; the rest stay remote-tracking
+git clone --bare --single-branch "$url" "$dir/.bare" >&2
+echo "gitdir: ./.bare" >"$dir/.git"
+
+g() { git -C "$dir" "$@"; }
+g config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+g fetch --quiet origin
+g remote set-head origin --auto >/dev/null
+trunk=$(g symbolic-ref --short HEAD)
+g branch --quiet --set-upstream-to="origin/$trunk" "$trunk"
+
+# Trunk worktree is pull-only: worktree config needs core.bare moved to .bare/config.worktree
+g config extensions.worktreeConfig true
+g config --unset core.bare
+git config --file "$dir/.bare/config.worktree" core.bare true
+g worktree add --quiet "$dir/$trunk" "$trunk" >&2
+git -C "$dir/$trunk" config --worktree pull.ff only
+git -C "$dir/$trunk" config --worktree rebase.autoStash false
+
+for b in "$@"; do
+  # An existing origin/<b> becomes a local branch that tracks it
+  g worktree add --quiet "$dir/${b//\//-}" "$b" >&2
+done
+
+echo "$dir"
