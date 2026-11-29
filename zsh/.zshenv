@@ -26,3 +26,6 @@ export COPILOT_CUSTOM_INSTRUCTIONS_DIRS="$HOME/.agents"
 # Ensure path arrays do not contain duplicates.
 typeset -gU path fpath
 export PATH="$HOME/.agents/scripts:$HOME/.local/bin:$HOME/.local/share/nvim/mason/bin:$PATH"
+
+# Untracked per-machine env, e.g. written by a mise profile
+[[ -r $ZDOTDIR/.zshenv.local ]] && source $ZDOTDIR/.zshenv.local
