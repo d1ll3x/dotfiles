@@ -15,5 +15,10 @@
       groupSlug: 'mise-tools',
       automerge: true,
     },
+    {
+      // Majors wait on the Dependency Dashboard until approved there.
+      matchUpdateTypes: ['major'],
+      dependencyDashboardApproval: true,
+    },
   ],
 }
