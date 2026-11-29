@@ -1,12 +1,22 @@
 # Dotfiles deployed through mise bootstrap or `mise dot apply`
 
 [dotfile_groups]
-agents = { target = "~/.agents", exclude = ["__pycache__", ".ruff_cache"] }
 gh = { target = "~/.config/gh" }
 git = { target = "~/.config/git" }
 herdr = { target = "~/.config/herdr" }
 lazygit = { target = "~/.config/lazygit" }
 nvim = { target = "~/.config/nvim" }
+
+[dotfile_groups.agents]
+target = "~/.agents"
+exclude = ["__pycache__", ".ruff_cache"]
+
+# Agent scripts on PATH: opt in each one by name
+[dotfile_groups.agents.entries]
+"~/.local/bin/git-bclone" = { source = "scripts/git-bclone" }
+"~/.local/bin/git-sweep" = { source = "scripts/git-sweep" }
+"~/.local/bin/git-wt" = { source = "scripts/git-wt" }
+
 [dotfile_groups.zsh]
 target = "~/.config/zsh"
 

@@ -50,3 +50,5 @@ AI tools (`claude`, `copilot`) stay on `latest`.
 | Add a profile-only tool | add it to `mise/config.<profile>.toml` |
 | Update this machine | `mise run update` |
 | See what's out of sync | `mise dot status` |
+| Put an agent script on PATH | add it to `agents/scripts/`, `chmod +x` it, then add `"~/.local/bin/<name>" = { source = "scripts/<name>" }` under `[dotfile_groups.agents.entries]` in `mise/conf.d/dotfiles.toml` |
+| Remove an agent script | delete it and change its entry to `"~/.local/bin/<name>" = { mode = "absent" }`: `mise dot apply` does not prune removed entries |
