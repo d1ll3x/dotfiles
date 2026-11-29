@@ -19,4 +19,4 @@ export COPILOT_CUSTOM_INSTRUCTIONS_DIRS="$HOME/.agents"
 # PATH
 # Ensure path arrays do not contain duplicates.
 typeset -gU path fpath
-export PATH="$HOME/.agents/scripts:$HOME/.local/bin:$HOME/.local/share/nvim/mason/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.local/share/nvim/mason/bin:$PATH"
