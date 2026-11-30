@@ -2,8 +2,8 @@
 [settings]
 # Lock versions and checksums in mise.lock
 lockfile = true
-# dotfiles lives where ghq would place it
-dotfiles.root = "{{ env.HOME }}/projects/github.com/d1ll3x/dotfiles"
+# Checkout holding this file: ~/.config/mise links to <checkout>/mise
+dotfiles.root = "{{ config_source | canonicalize | dirname | dirname }}"
 
 [tools]
 # CLI Tools
@@ -19,7 +19,6 @@ jq = "1.8.2"
 lazygit = "0.66.3"
 neovim = "0.12.6"
 github-cli = "2.106.0"
-ghq = "1.12.0"
 herdr = "0.9.5"
 
 # Runtime

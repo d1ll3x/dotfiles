@@ -4,7 +4,7 @@
 #   <container>/.git    file pointing to .bare
 #   <container>/main    trunk worktree (pull-only)
 #   <container>/<b>     one worktree per extra branch, / replaced by -
-# <container> defaults to <ghq.root>/<host>/<owner>/<repo>, else ./<repo>.
+# <container> defaults to ./<repo>, like git clone.
 # Usage: git bclone <url> [-d <dir>] [branch...]    (prints the container path)
 set -euo pipefail
 
@@ -26,8 +26,7 @@ if [[ -z $dir ]]; then
   # Resolves insteadOf shortcuts such as gh:owner/repo
   full=$(git ls-remote --get-url "$url")
   path=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#:#/#; s#^/+##; s#\.git/?$##' <<<"$full")
-  root=$(git config --path ghq.root || true)
-  if [[ -n $root ]]; then dir=$root/$path; else dir=$PWD/${path##*/}; fi
+  dir=$PWD/${path##*/}
 fi
 [[ ! -e $dir ]] || {
   echo "git bclone: $dir already exists" >&2
