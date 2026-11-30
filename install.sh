@@ -21,12 +21,9 @@ export PATH="$HOME/.local/bin:$PATH"
 command -v mise >/dev/null || curl -fsSL https://mise.run | sh
 
 profile=${1:-}
-if [[ $profile != personal && $profile != work ]]; then
-  PS3="Profile for this machine: "
-  select profile in personal work; do
-    [[ -n $profile ]] && break
-  done
-fi
+while [[ $profile != personal && $profile != work ]]; do
+  read -rp "Profile for this machine (personal/work): " profile
+done
 
 # Reuse an existing checkout: main/ in the bare layout, and its own origin
 # (mise compares origin as text, so a gh: clone fails against the https URL)
