@@ -5,8 +5,8 @@
 tool_update.global_auto = true
 # Lock versions and checksums in mise.lock
 lockfile = true
-# dotfiles lives at ~/projects/<host>/<owner>/<repo>
-dotfiles.root = "{{ env.HOME }}/projects/github.com/d1ll3x/dotfiles"
+# Checkout holding this file: ~/.config/mise links to <checkout>/mise
+dotfiles.root = "{{ config_source | canonicalize | dirname | dirname }}"
 
 [tools]
 # CLI Tools
