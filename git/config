@@ -45,6 +45,8 @@
   rebase = true
 [merge]
   conflictstyle = zdiff3
+[worktree]
+  guessRemote = true
 
 # url shortcuts
 [url "git@github.com:"]

@@ -16,13 +16,13 @@ A task branch is one per task, always checked out in its own worktree at `<wt-ro
 
 [Conventional Branch](https://conventionalbranch.org/): `<prefix>/<slug>`, where the prefix states the branch's purpose:
 
-| Prefix | Purpose |
-|---|---|
-| `feat/` | new feature |
-| `fix/` | bug fix |
-| `hotfix/` | urgent fix to what's already deployed |
+| Prefix     | Purpose                                                     |
+| ---------- | ----------------------------------------------------------- |
+| `feat/`    | new feature                                                 |
+| `fix/`     | bug fix                                                     |
+| `hotfix/`  | urgent fix to what's already deployed                       |
 | `release/` | release preparation; slug is the version (`release/v1.2.0`) |
-| `chore/` | everything else: docs, deps, config, refactors, CI |
+| `chore/`   | everything else: docs, deps, config, refactors, CI          |
 
 These are the only five prefixes. Do not use agent-source prefixes such as `claude/` or `ai/`, because the prefix records purpose, not authorship.
 
@@ -30,7 +30,7 @@ These are the only five prefixes. Do not use agent-source prefixes such as `clau
 
 `<wt-root>` depends on the repo's layout:
 
-- Bare layout (`<container>/.bare` holds the git data, `<container>/.git` points to it, `main` is checked out at `<container>/main`): `<wt-root>` is `<container>`, so task worktrees sit next to `main/`. Run git commands from `<container>/main`.
+- Bare layout (`<container>/.bare` holds the git data, `<container>/.git` points to it, `main` is checked out at `<container>/main`): `<wt-root>` is `<container>`, so task worktrees sit next to `main/`. Run git commands from `<container>/main`. Create one with `git bclone <url> [-d <dir>] [branch...]` (`~/.agents/scripts/git-bclone`, on PATH via `~/.local/bin`): it clones into `<ghq.root>/<host>/<owner>/<repo>` (or `-d <dir>`), sets up trunk as pull-only and adds a worktree for each existing remote branch given.
 - Normal clone: `<wt-root>` is `~/worktrees/<repo>`.
 
 The main checkout stays on `main`; the `require_worktree` hook denies edits there. The `require_pr` hook won't let a session stop while a worktree it edited has committed work without a pull request.
@@ -40,7 +40,7 @@ A repo without a GitHub remote has no pull requests: there, hand-off means telli
 ### Start a task
 
 1. [Clean up merged branches](#clean-up-merged-branches).
-2. `git wt <type>/<name>` from any worktree of the repo. It is `~/.agents/scripts/git-wt`: it fetches, branches from the tip of `origin/main` (local `main` without a remote) and prints the worktree path.
+2. `git wt <type>/<name>` from any worktree of the repo. It is `~/.agents/scripts/git-wt`, on PATH via `~/.local/bin`: it fetches, branches from the tip of `origin/main` (local `main` without a remote) and prints the worktree path.
 3. `cd` there; edit and commit only under that path.
 
 Done when the worktree exists on the new branch at the tip of `origin/main`.
@@ -51,7 +51,7 @@ Once the task's done criterion holds and lint and tests are green, use the `open
 
 ### Clean up merged branches
 
-Run `git sweep` from any worktree (`git sweep -n` first for a dry run). It is `~/.agents/scripts/git-sweep`, and it:
+Run `git sweep` from any worktree (`git sweep -n` first for a dry run). It is `~/.agents/scripts/git-sweep`, on PATH via `~/.local/bin`, and it:
 
 1. fetches with prune, then runs `pull --ff-only` in trunk's worktree. It skips the pull when trunk is dirty.
 2. for each branch whose `gh pr view <branch> --json state -q .state` is `MERGED`:

@@ -19,6 +19,8 @@ jobs:
       # Same folder real machines link as ~/.config/mise: config.toml, config.<profile>.toml, conf.d/
       MISE_CONFIG_DIR: ${{ github.workspace }}/mise
       MISE_ENV: ${{ matrix.profile }}
+      # The project tools in the root mise.toml are installed and run by the checks job
+      MISE_IGNORED_CONFIG_PATHS: ${{ github.workspace }}/mise.toml
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # avoids GitHub API rate limits
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +29,8 @@ jobs:
       # stay on `latest` (their lockfiles are untracked), so install separately.
       - uses: jdx/mise-action@v5
         with:
+          # renovate: datasource=github-releases depName=jdx/mise
+          version: 2026.11.15 # first release that reads lockfile v5
           install: false
 
       # Fails on a missing version or a checksum that differs from mise.lock
@@ -53,3 +57,28 @@ jobs:
           done
           # Guard against a vacuous pass if bin-paths ever comes back empty
           [ "$checked" -gt 0 ] || { echo "FAIL: no binaries found"; exit 1; }
+
+  # Same lint and tests as the local hooks, so Renovate PRs and hook-less commits are checked too
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      # mise/ is the global config folder, not project tools; mise-install covers it
+      MISE_IGNORED_CONFIG_PATHS: ${{ github.workspace }}/mise
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # avoids GitHub API rate limits
+    steps:
+      - uses: actions/checkout@v7
+
+      # The zsh-syntax step runs zsh -n; the runner has no zsh
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - uses: jdx/mise-action@v5
+        with:
+          # renovate: datasource=github-releases depName=jdx/mise
+          version: 2026.11.15 # first release that reads lockfile v5
+
+      - name: Lint
+        run: mise run lint
+
+      - name: Test
+        run: mise run test

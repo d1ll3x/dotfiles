@@ -18,24 +18,24 @@ ev() { jq -r "($1) // empty" <<<"$EVENT"; }
 # hook_log LEVEL [KEY VALUE]...: append one record to today's log. Empty values are
 # dropped; a KEY ending in `:json` takes VALUE as JSON (numbers, arrays).
 hook_log() {
-	local level=$1 stamp
-	shift
-	stamp=$(now_iso)
-	mkdir -p "$HOOKS_LOG_DIR"
-	jq -cn --arg ts "$stamp" --arg hook "$HOOK" --arg level "$level" --args '
+  local level=$1 stamp
+  shift
+  stamp=$(now_iso)
+  mkdir -p "$HOOKS_LOG_DIR"
+  jq -cn --arg ts "$stamp" --arg hook "$HOOK" --arg level "$level" --args '
 		reduce range(0; $ARGS.positional | length; 2) as $i
 			({ts: $ts, hook: $hook, level: $level};
 			 $ARGS.positional[$i] as $k | $ARGS.positional[$i + 1] as $v
 			 | if $v == "" then .
 			   elif ($k | endswith(":json")) then .[$k | rtrimstr(":json")] = ($v | fromjson)
 			   else .[$k] = $v end)' \
-		-- "$@" >>"$HOOKS_LOG_DIR/${stamp:0:10}.jsonl"
+    -- "$@" >>"$HOOKS_LOG_DIR/${stamp:0:10}.jsonl"
 }
 
 # pre_tool_decision allow|ask|deny REASON: PreToolUse verdict.
 pre_tool_decision() {
-	jq -cn --arg d "$1" --arg r "$2" \
-		'{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: $d, permissionDecisionReason: $r}}'
+  jq -cn --arg d "$1" --arg r "$2" \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: $d, permissionDecisionReason: $r}}'
 }
 pre_tool_deny() { pre_tool_decision deny "$1"; }
 
@@ -45,27 +45,27 @@ stop_block() { jq -cn --arg r "$1" '{decision: "block", reason: $r}'; }
 # shell_words TEXT: split one simple command into words like shlex.split(comments=True),
 # one per line (NUL-free). Unbalanced quotes fall back to whitespace splitting.
 shell_words() {
-	local words
-	if ! words=$(xargs -r printf '%s\n' <<<"$1" 2>/dev/null); then
-		words=$(tr -s '[:space:]' '\n' <<<"$1" | sed '/^$/d')
-	fi
-	# a word starting with # begins a comment
-	awk '/^#/ {exit} {print}' <<<"$words"
+  local words
+  if ! words=$(xargs -r printf '%s\n' <<<"$1" 2>/dev/null); then
+    words=$(tr -s '[:space:]' '\n' <<<"$1" | sed '/^$/d')
+  fi
+  # a word starting with # begins a comment
+  awk '/^#/ {exit} {print}' <<<"$words"
 }
 
 # abs_path BASE PATH: PATH with ~ expanded, made absolute against BASE, normalized
 # and symlink-resolved like Path.resolve() (missing parts allowed).
 abs_path() {
-	local p=${2/#\~/$HOME}
-	[[ $p == /* ]] || p=$1/$p
-	realpath -m -- "$p"
+  local p=${2/#\~/$HOME}
+  [[ $p == /* ]] || p=$1/$p
+  realpath -m -- "$p"
 }
 
 # is_protected BRANCH
 is_protected() {
-	local b
-	for b in "${PROTECTED_BRANCHES[@]}"; do [[ $1 == "$b" ]] && return 0; done
-	return 1
+  local b
+  for b in "${PROTECTED_BRANCHES[@]}"; do [[ $1 == "$b" ]] && return 0; done
+  return 1
 }
 
 # branch_of DIR: checked-out branch; empty outside a repo, on a detached HEAD, or if DIR is missing.

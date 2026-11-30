@@ -1,11 +1,21 @@
 # Global tasks: run from any directory with `mise run <task>`.
 
 [tasks.update]
-description = "Update this machine: pull the dotfiles, apply them, install pinned tools"
+description = "Update this machine: pull the dotfiles, move mise to the pin, apply them, install pinned tools"
 run = [
+  # Fails on a dirty or diverged checkout instead of merging local changes
+  "git -C ~/projects/github.com/d1ll3x/dotfiles pull --ff-only",
+  # New mise process, so it reads the pin just pulled
+  "mise run update:mise",
   # Skips distro packages: no sudo prompt
   "mise bootstrap --update --yes --skip packages",
   "zsh -i -c 'antidote update'",
   # Restore, not sync: keeps the tracked lazy-lock.json unchanged
   "nvim --headless '+Lazy! restore' +qa",
 ]
+
+[tasks."update:mise"]
+description = "Move mise to the version CI uses, so mise.lock stays readable there"
+# renovate: datasource=github-releases depName=jdx/mise
+env = { MISE_PINNED_VERSION = "2026.11.15" }
+run = 'mise self-update --yes "$MISE_PINNED_VERSION"'

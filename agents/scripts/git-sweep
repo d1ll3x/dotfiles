@@ -12,7 +12,10 @@ dry=false
 case "${1:-}" in
   -n | --dry-run) dry=true ;;
   "") ;;
-  *) echo "usage: git sweep [-n|--dry-run]" >&2; exit 2 ;;
+  *)
+    echo "usage: git sweep [-n|--dry-run]" >&2
+    exit 2
+    ;;
 esac
 run() { if $dry; then echo "  (dry-run) $*"; else "$@"; fi; }
 

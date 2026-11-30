@@ -7,7 +7,7 @@ ignore = [
   "PLR0911", # hooks route many early returns
   "PLR0912",
   "PLR2004", # thresholds are named where they matter
-  "RUF001",  # emoji / box-drawing output is intentional
-  "SIM905",  # whitespace word lists read better than 100-line literals
-  "E501",    # ruff format wraps code; aligned pattern tables stay one rule per line
+  "RUF001", # emoji / box-drawing output is intentional
+  "SIM905", # whitespace word lists read better than 100-line literals
+  "E501", # ruff format wraps code; aligned pattern tables stay one rule per line
 ]

@@ -1,9 +1,7 @@
 # Global mise config: ~/.config/mise is a link to this folder.
 [settings]
-# Auto-update: mise updates itself first, then every global tool on `latest`.
-# Exact pins are left alone: Renovate bumps those.
-self_update.auto = true
-tool_update.self_update_first = true
+# Auto-update every global tool on `latest`; exact pins are left alone: Renovate bumps those.
+# No mise self-update here: `mise run update` moves mise to the version CI pins.
 tool_update.global_auto = true
 # Lock versions and checksums in mise.lock
 lockfile = true
