@@ -2,9 +2,19 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
   branchPrefix: "chore/",
-  enabledManagers: ["mise"],
+  enabledManagers: ["mise", "custom.regex"],
   // Skip releases that get pulled right after publishing.
   minimumReleaseAge: "3 days",
+  customManagers: [
+    {
+      // The mise version CI and `mise run update` use; a `# renovate:` comment marks each pin
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/.+\\.ya?ml$/", "/^mise/conf\\.d/tasks\\.toml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[^\\n]*?(?<currentValue>\\d+\\.\\d+\\.\\d+)",
+      ],
+    },
+  ],
   packageRules: [
     {
       // One PR for every minor/patch tool bump, merged once CI passes.
@@ -19,6 +29,14 @@
       // Majors wait on the Dependency Dashboard until approved there.
       matchUpdateTypes: ["major"],
       dependencyDashboardApproval: true,
+    },
+    {
+      // Both mise pins land in one PR, merged once CI passes.
+      // Calendar versions make each new year a major: exempt it from approval.
+      matchDepNames: ["jdx/mise"],
+      extractVersion: "^v(?<version>.+)$",
+      automerge: true,
+      dependencyDashboardApproval: false,
     },
   ],
 }
