@@ -28,4 +28,11 @@ if [[ $profile != personal && $profile != work ]]; then
   done
 fi
 
+# Reuse an existing checkout: main/ in the bare layout, and its own origin
+# (mise compares origin as text, so a gh: clone fails against the https URL)
+[[ -d $dir/.bare ]] && dir=$dir/main
+if [[ -d $dir ]]; then
+  repo=$(git -C "$dir" remote get-url origin)
+fi
+
 mise -E "$profile" bootstrap --from "$repo" --from-dir "$dir" --config-dir mise --save-env
