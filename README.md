@@ -10,7 +10,9 @@ Works on Arch, Debian, Fedora and WSL2.
 
 ### 1. WSL only: share `~/.ssh` with Windows
 
-Add this to `/etc/wsl.conf`, then run `wsl.exe --shutdown` from Windows and reopen WSL:
+Bootstrap links `~/.ssh` to Windows' `%USERPROFILE%\.ssh`, unless it already is a link or mount. ssh
+needs Linux permissions on those files: WSL keeps them with `virtiofs = true` in `.wslconfig`.
+Without virtiofs, add this to `/etc/wsl.conf`, then run `wsl.exe --shutdown` from Windows and reopen WSL:
 
 ```ini
 [automount]
