@@ -29,6 +29,8 @@ jobs:
       # stay on `latest` (their lockfiles are untracked), so install separately.
       - uses: jdx/mise-action@v5
         with:
+          # renovate: datasource=github-releases depName=jdx/mise
+          version: 2026.11.15 # first release that reads lockfile v5
           install: false
 
       # Fails on a missing version or a checksum that differs from mise.lock
@@ -71,6 +73,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zsh
 
       - uses: jdx/mise-action@v5
+        with:
+          # renovate: datasource=github-releases depName=jdx/mise
+          version: 2026.11.15 # first release that reads lockfile v5
 
       - name: Lint
         run: mise run lint
