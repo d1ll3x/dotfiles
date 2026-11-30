@@ -10,8 +10,9 @@ run = [
   # New mise process, so it reads the pin just pulled
   "mise run update:mise",
   # No --update: the dotfiles are pulled above, and it would fetch again over SSH.
-  # Skips distro packages: no sudo prompt
-  "mise bootstrap --yes --skip packages",
+  # Skips distro packages (no sudo prompt) and systemd units: applying those would stop the
+  # dotfiles-update service this runs in. Apply unit changes with install.sh.
+  "mise bootstrap --yes --skip packages,linux-systemd-units",
   "zsh -i -c 'antidote update'",
   # Restore, not sync: keeps the tracked lazy-lock.json unchanged
   "nvim --headless '+Lazy! restore' +qa",
