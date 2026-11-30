@@ -3,8 +3,9 @@
 [tasks.update]
 description = "Update this machine: pull the dotfiles, move mise to the pin, apply them, install pinned tools"
 run = [
+  # The checkout ~/.config/mise links to: main/ in the bare layout, the clone otherwise.
   # Fails on a dirty or diverged checkout instead of merging local changes
-  "git -C ~/projects/github.com/d1ll3x/dotfiles pull --ff-only",
+  "git -C ~/.config/mise pull --ff-only",
   # New mise process, so it reads the pin just pulled
   "mise run update:mise",
   # Skips distro packages: no sudo prompt
