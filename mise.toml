@@ -1,3 +1,7 @@
+[settings]
+# Lock versions and checksums in mise.lock
+lockfile = true
+
 [tools]
 actionlint = "1.7.12"
 "aqua:oxc-project/oxc/oxfmt" = "0.80.0"
