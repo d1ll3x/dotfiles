@@ -5,7 +5,7 @@
 tool_update.global_auto = true
 # Lock versions and checksums in mise.lock
 lockfile = true
-# dotfiles lives where ghq would place it
+# dotfiles lives at ~/projects/<host>/<owner>/<repo>
 dotfiles.root = "{{ env.HOME }}/projects/github.com/d1ll3x/dotfiles"
 
 [tools]
@@ -22,7 +22,6 @@ jq = "1.8.2"
 lazygit = "0.66.3"
 neovim = "0.12.6"
 github-cli = "2.106.0"
-ghq = "1.12.0"
 herdr = "0.9.5"
 
 # Runtime
