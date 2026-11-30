@@ -16,3 +16,21 @@ pre-dotfiles = "bash ~/.config/mise/scripts/ssh-setup.sh"
 post-dotfiles = "bash ~/.config/mise/scripts/git-identity.sh"
 # First interactive start clones antidote and builds the plugin bundle.
 final = "zsh -i -c true"
+
+# Daily `mise run update`; check with: systemctl --user status dev.mise.dotfiles-update
+[bootstrap.linux.systemd.units.dotfiles-update]
+description = "Update this machine: dotfiles, mise, tools"
+type = "oneshot"
+exec_start = "~/.local/bin/mise run update"
+# Units get no shell activation: mise and its tool shims must be on PATH
+environment = { PATH = "{{ env.HOME }}/.local/bin:{{ env.HOME }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin" }
+# Started by the timer only, not at login
+start = false
+wanted_by = []
+
+[bootstrap.linux.systemd.units.dotfiles-update-daily]
+on_calendar = "daily"
+# Catches up after the machine was off at the scheduled time
+persistent = true
+randomized_delay_sec = "1h"
+unit = "dotfiles-update"
