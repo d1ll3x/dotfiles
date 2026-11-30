@@ -31,10 +31,8 @@ steps {
     glob = "agents/**/*.py"
   }
   ["actionlint"] = Builtins.actionlint
-  ["gitleaks"] = (Builtins.gitleaks) {
-    // the builtin scans the whole tree; scan only what is being committed
-    check = "gitleaks git --pre-commit --redact --staged --verbose --no-banner"
-  }
+  // whole tree, for `mise run lint` and CI; pre-commit overrides it below
+  ["gitleaks"] = Builtins.gitleaks
   ["zsh-syntax"] {
     glob = List("zsh/.z*", "zsh/**/*.zsh")
     // antidote plugin list, not zsh
@@ -45,6 +43,14 @@ steps {
 }
 
 hooks {
+  // scan only what is being committed
+  ["pre-commit"] {
+    steps {
+      ["gitleaks"] = (Builtins.gitleaks) {
+        scan = "staged"
+      }
+    }
+  }
   ["pre-push"] {
     steps {
       ["test"] {
