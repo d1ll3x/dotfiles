@@ -25,11 +25,19 @@ while [[ $profile != personal && $profile != work ]]; do
   read -rp "Profile for this machine (personal/work): " profile
 done
 
-# Reuse an existing checkout: main/ in the bare layout, and its own origin
-# (mise compares origin as text, so a gh: clone fails against the https URL)
+# Existing checkout (main/ in the bare layout): link it and bootstrap without --from,
+# whose origin check fails on clones made with a git URL alias such as gh:
 [[ -d $dir/.bare ]] && dir=$dir/main
 if [[ -d $dir ]]; then
-  repo=$(git -C "$dir" remote get-url origin)
+  config=${XDG_CONFIG_HOME:-$HOME/.config}/mise
+  # An empty folder is replaced; anything else stays untouched
+  if [[ -d $config && ! -L $config ]]; then rmdir "$config" 2>/dev/null || true; fi
+  if [[ -e $config && ! -L $config ]]; then
+    echo "$config exists and is not a link: move it away and rerun" >&2
+    exit 1
+  fi
+  ln -sfn "$dir/mise" "$config"
+  mise -E "$profile" bootstrap --save-env
+else
+  mise -E "$profile" bootstrap --from "$repo" --from-dir "$dir" --config-dir mise --save-env
 fi
-
-mise -E "$profile" bootstrap --from "$repo" --from-dir "$dir" --config-dir mise --save-env
