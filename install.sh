@@ -21,11 +21,15 @@ export PATH="$HOME/.local/bin:$PATH"
 command -v mise >/dev/null || curl -fsSL https://mise.run | sh
 
 profile=${1:-}
-if [[ $profile != personal && $profile != work ]]; then
-  PS3="Profile for this machine: "
-  select profile in personal work; do
-    [[ -n $profile ]] && break
-  done
+while [[ $profile != personal && $profile != work ]]; do
+  read -rp "Profile for this machine (personal/work): " profile
+done
+
+# Reuse an existing checkout: main/ in the bare layout, and its own origin
+# (mise compares origin as text, so a gh: clone fails against the https URL)
+[[ -d $dir/.bare ]] && dir=$dir/main
+if [[ -d $dir ]]; then
+  repo=$(git -C "$dir" remote get-url origin)
 fi
 
 mise -E "$profile" bootstrap --from "$repo" --from-dir "$dir" --config-dir mise --save-env
