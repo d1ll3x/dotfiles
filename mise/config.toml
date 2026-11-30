@@ -1,8 +1,5 @@
 # Global mise config: ~/.config/mise is a link to this folder.
 [settings]
-# Auto-update every global tool on `latest`; exact pins are left alone: Renovate bumps those.
-# No mise self-update here: `mise run update` moves mise to the version CI pins.
-tool_update.global_auto = true
 # Lock versions and checksums in mise.lock
 lockfile = true
 # dotfiles lives where ghq would place it
