@@ -5,6 +5,12 @@
   enabledManagers: ["mise", "custom.regex"],
   // Skip releases that get pulled right after publishing.
   minimumReleaseAge: "3 days",
+  // Refresh mise.lock weekly: new checksums, platforms and format upgrades
+  lockFileMaintenance: {
+    enabled: true,
+    automerge: true,
+    schedule: ["before 6am on monday"],
+  },
   customManagers: [
     {
       // The mise version CI and `mise run update` use; a `# renovate:` comment marks each pin
