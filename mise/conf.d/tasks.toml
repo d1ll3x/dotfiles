@@ -4,12 +4,14 @@
 description = "Update this machine: pull the dotfiles, move mise to the pin, apply them, install pinned tools"
 run = [
   # The checkout ~/.config/mise links to: main/ in the bare layout, the clone otherwise.
-  # Fails on a dirty or diverged checkout instead of merging local changes
-  "git -C ~/.config/mise pull --ff-only",
+  # Fails on a dirty or diverged checkout instead of merging local changes.
+  # Over https: the daily timer runs without an SSH agent, and the repo is public.
+  "git -C ~/.config/mise pull --ff-only https://github.com/d1ll3x/dotfiles.git main",
   # New mise process, so it reads the pin just pulled
   "mise run update:mise",
+  # No --update: the dotfiles are pulled above, and it would fetch again over SSH.
   # Skips distro packages: no sudo prompt
-  "mise bootstrap --update --yes --skip packages",
+  "mise bootstrap --yes --skip packages",
   "zsh -i -c 'antidote update'",
   # Restore, not sync: keeps the tracked lazy-lock.json unchanged
   "nvim --headless '+Lazy! restore' +qa",
