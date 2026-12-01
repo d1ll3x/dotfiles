@@ -7,7 +7,7 @@ dotfiles.root = "{{ config_source | canonicalize | dirname | dirname }}"
 
 [tools]
 # CLI Tools
-bat = "0.26.1"
+bat = "0.27.0"
 btop = "1.4.8"
 zoxide = "0.10.0"
 fd = "10.5.2"
