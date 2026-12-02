@@ -1,0 +1,20 @@
+# ~/.ssh/config
+
+# Global defaults
+Host *
+  # Authentication
+{% if vars.ssh_identity_agent is defined %}
+  IdentityAgent {{ vars.ssh_identity_agent }}
+{% endif %}
+  IdentitiesOnly yes
+  PreferredAuthentications publickey,password
+  GSSAPIAuthentication no
+  ForwardAgent no
+
+  # Connection settings
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
+  ConnectTimeout 10
+
+  # Terminal settings
+  SetEnv TERM=xterm-256color
