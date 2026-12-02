@@ -1,0 +1,15 @@
+[bootstrap.packages]
+zsh = "latest"
+
+[bootstrap.user]
+login_shell = "zsh"
+
+[dotfiles."~/.zshenv/base"]
+source = "../../dotfiles/zsh/.zshenv"
+template = "tera"
+
+[dotfiles."~/.config/zsh"]
+source = "../../dotfiles/zsh"
+mode = "symlink-each"
+manifest = "git"
+exclude = [".zshenv"]
