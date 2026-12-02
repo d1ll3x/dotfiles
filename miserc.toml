@@ -1,6 +1,6 @@
 [env_sets]
 
-personal = [
+desktop = [
   "agents",
   "herdr",
   "bitwarden",
@@ -12,6 +12,6 @@ personal = [
   "zsh",
 ]
 
-work = ["agents", "herdr", "git", "github", "neovim", "lazygit", "ssh", "zsh"]
+wsl = ["agents", "herdr", "git", "github", "neovim", "lazygit", "ssh", "zsh"]
 
 server = ["git", "neovim", "ssh", "zsh"]

@@ -32,6 +32,6 @@ My dotfiles are modular. Modules are selected based on the 'profile' selected du
 
 Profiles and the modules they include are defined in `miserc.toml`.
 
-- personal
-- work
+- desktop
+- wsl
 - server
