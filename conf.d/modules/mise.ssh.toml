@@ -1,0 +1,3 @@
+[dotfiles."~/.ssh/config"]
+source = "../../dotfiles/ssh/config"
+mode = "template"
