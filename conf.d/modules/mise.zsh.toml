@@ -4,9 +4,9 @@ zsh = "latest"
 [bootstrap.user]
 login_shell = "zsh"
 
-[dotfiles."~/.zshenv/base"]
+[dotfiles."~/.zshenv"]
 source = "../../dotfiles/zsh/.zshenv"
-template = "tera"
+mode = "template"
 
 [dotfiles."~/.config/zsh"]
 source = "../../dotfiles/zsh"
