@@ -4,3 +4,4 @@ ssh_identity_file = "{% if 'bitwarden' not in mise_env %}{{ env.HOME }}/.ssh/id_
 [dotfiles."~/.ssh/config"]
 source = "../../dotfiles/ssh/config"
 mode = "template"
+permissions = "0600"
