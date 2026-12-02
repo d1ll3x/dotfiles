@@ -6,7 +6,7 @@ login_shell = "zsh"
 
 [dotfiles."~/.zshenv"]
 source = "../../dotfiles/zsh/.zshenv"
-template = "tera"
+mode = "template"
 
 [dotfiles."~/.config/zsh"]
 source = "../../dotfiles/zsh"
