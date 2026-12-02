@@ -1,0 +1,17 @@
+[env_sets]
+
+personal = [
+  "agents",
+  "herdr",
+  "bitwarden",
+  "git",
+  "github",
+  "neovim",
+  "lazygit",
+  "ssh",
+  "zsh",
+]
+
+work = ["agents", "herdr", "git", "github", "neovim", "lazygit", "ssh", "zsh"]
+
+server = ["git", "neovim", "ssh", "zsh"]
