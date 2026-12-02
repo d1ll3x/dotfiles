@@ -5,8 +5,11 @@ Host *
   # Authentication
 {% if vars.ssh_identity_agent is defined %}
   IdentityAgent {{ vars.ssh_identity_agent }}
-{% endif %}
+  IdentitiesOnly no
+{% elif vars.ssh_identity_file != "" %}
+  IdentityFile {{ vars.ssh_identity_file }}
   IdentitiesOnly yes
+{% endif %}
   PreferredAuthentications publickey,password
   GSSAPIAuthentication no
   ForwardAgent no
