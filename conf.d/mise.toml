@@ -1,11 +1,6 @@
 [vars]
 ssh_identity_file = "{% if 'bitwarden' not in mise_env %}{{ env.HOME }}/.ssh/id_ed25519{% endif %}"
 
-[dotfiles."~/.ssh/config"]
-source = "../../dotfiles/ssh/config"
-mode = "template"
-permissions = "0600"
-
 [bootstrap.hooks.pre-dotfiles]
 description = "Ensure local id_ed25519 SSH key exists"
 run = '''
@@ -24,3 +19,8 @@ if [ ! -e "$key" ] && [ ! -L "$key" ]; then
 fi
 {% endif %}
 '''
+
+[dotfiles."~/.ssh/config"]
+source = "../dotfiles/.ssh/config"
+mode = "template"
+permissions = "0600"
