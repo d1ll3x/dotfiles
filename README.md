@@ -42,8 +42,6 @@ Tools are installed based on the profile you select and the operating system you
 
 ### Profiles
 
-Profiles and the modules they include are defined in `miserc.toml`.
+Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates; `desktop` loads `conf.d/mise.desktop.toml`.
 
 - desktop
-- wsl
-- server
