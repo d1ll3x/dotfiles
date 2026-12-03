@@ -49,6 +49,8 @@ Done when the worktree exists on the new branch at the tip of `origin/main`.
 
 Once the task's done criterion holds, lint and tests are green, and I've approved the push, use the `open-pr` skill. Merging is mine.
 
+Keep each pull request to at most 200 lines of newly added code. Split a larger task into a stack: one branch per PR, each based on the previous branch. Use the `pr-stack` skill.
+
 ### Clean up merged branches
 
 Run `git sweep` from any worktree (`git sweep -n` first for a dry run). It is `~/.agents/scripts/git-sweep`, on PATH via `~/.local/bin`, and it:
