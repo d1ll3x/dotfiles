@@ -18,15 +18,27 @@ Run the following command to bootstrap:
 Run this command to update:
 `mise bootstrap --update`
 
-### Modules
+### Tools
 
-My dotfiles are modular. Modules are selected based on the 'profile' selected during bootstrap.
+Tools are installed based on the profile you select and the operating system you are running.
 
+**Linux:**
+
+- bat
+- btop
+- zoxide
+- fd
+- fzf
+- ripgrep
+- eza
+- starship
+- jq
+- lazygit
 - neovim
+- github-cli
 - [herdr](https://herdr.dev/)
-- git, github-cli and lazygit
+- worktrunk
 - zsh
-- agents
 
 ### Profiles
 
