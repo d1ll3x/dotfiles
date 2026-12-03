@@ -2,7 +2,8 @@
 """Git Conventions - PreToolUse hook for Bash. Logs to ~/.claude/hooks-logs/.
 
 Denies a commit message, new branch name or PR title that breaks conventions.py, and warns
-when a pull request adds more than PR_LINES lines. What it can't see (an editor, a $VAR) it lets through.
+when a pull request adds more than PR_LINES lines. What it can't see (an editor, a $VAR) it
+lets through.
 
 A repo with its own conventions opts out with a commitlint config, or with
 `git config claude.conventions false`.
