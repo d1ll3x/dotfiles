@@ -2,18 +2,4 @@ auto_env = true
 
 [env_sets]
 
-desktop = [
-  "agents",
-  "herdr",
-  "bitwarden",
-  "git",
-  "github",
-  "neovim",
-  "lazygit",
-  "ssh",
-  "zsh",
-]
-
-wsl = ["agents", "herdr", "git", "github", "neovim", "lazygit", "ssh", "zsh"]
-
-server = ["git", "neovim", "ssh", "zsh"]
+desktop = ["desktop"]
