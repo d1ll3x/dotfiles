@@ -71,6 +71,7 @@ Trunk's worktree is pull-only: in bare layouts it has `pull.ff=only` and `rebase
 - Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
 - Subject: imperative, lowercase, no period, under 72 characters.
 - Body only if needed.
+- End with the agent's `Co-authored-by:` trailer.
 
 ## Rebase
 
