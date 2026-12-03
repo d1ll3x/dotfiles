@@ -42,7 +42,7 @@ Tools are installed based on the profile you select and the operating system you
 
 ### Profiles
 
-Profiles and the modules they include are defined in `miserc.toml`.
+Each profile is a mise environment. `desktop` loads `conf.d/mise.desktop.toml`.
 
 - desktop
 - wsl
