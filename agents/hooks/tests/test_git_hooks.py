@@ -238,15 +238,15 @@ class Conventions(Case):
 
     def test_pr_size_warns_only(self) -> None:
         cmd = "gh pr create --title 'feat: x' --body b"
-        (WT / "f").write_text("x\n" * 300)
+        (WT / "f").write_text("x\n" * 200)
         git("add", "f", cwd=WT)
         git("commit", "-qm", "feat: x", cwd=WT)
         self.assertEqual(hook(self.name, cmd, WT), {})
-        (WT / "f").write_text("x\n" * 301)
+        (WT / "f").write_text("x\n" * 201)
         git("commit", "-qam", "feat: y", cwd=WT)
         for at, c in ((WT, cmd), (TMP, f"cd {WT} && {cmd}")):
             out = hook(self.name, c, at)
-            self.assertIn("301 changed lines", out["systemMessage"])
+            self.assertIn("201 added lines", out["systemMessage"])
             self.assertNotIn("permissionDecision", out["hookSpecificOutput"])
 
     def test_repo_opt_out(self) -> None:

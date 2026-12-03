@@ -2,7 +2,7 @@
 """Git Conventions - PreToolUse hook for Bash. Logs to ~/.claude/hooks-logs/.
 
 Denies a commit message, new branch name or PR title that breaks conventions.py, and warns
-when a pull request exceeds PR_LINES. What it can't see (an editor, a $VAR) it lets through.
+when a pull request adds more than PR_LINES lines. What it can't see (an editor, a $VAR) it lets through.
 
 A repo with its own conventions opts out with a commitlint config, or with
 `git config claude.conventions false`.
@@ -16,7 +16,7 @@ from gitcmd import Call, calls
 from hooklib import emit, log, pre_tool_decision, read_event
 
 HOOK = "git-conventions"
-PR_LINES = 300
+PR_LINES = 200
 TRUNKS = {"main", "master"}
 COMMIT_VALUE_FLAGS = "mFCctuS"
 PR_VALUE_FLAGS = "aBbFHlmprtT"
@@ -112,7 +112,7 @@ def pr_size(call: Call) -> int:
     if call.git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{base}"):
         base = f"origin/{base}"
     stat = call.git("diff", "--shortstat", f"{base}...{head}")
-    return sum(int(n) for n in re.findall(r"(\d+) (?:insertion|deletion)", stat))
+    return sum(int(n) for n in re.findall(r"(\d+) insertion", stat))
 
 
 def check(call: Call) -> tuple[str, str] | None:
@@ -154,7 +154,7 @@ def main() -> None:
             id_, reason = hit
             log(HOOK, "BLOCKED", id=id_, **context)
             return pre_tool_decision("deny", f"⛔ [{id_}] {reason}")
-        warning = f"⚠️ [pr-size] {size} changed lines, over {PR_LINES}; consider splitting the PR"
+        warning = f"⚠️ [pr-size] {size} added lines, over {PR_LINES}; consider splitting the PR"
     if warning:
         log(HOOK, "WARNED", id="pr-size", **context)
         output = {"hookEventName": "PreToolUse", "additionalContext": warning}

@@ -6,7 +6,7 @@
 - Conventional Commits; add a scope only when it tells a reader what changed.
 - PRs: one objective. Use the `open-pr` skill.
 
-The `git_conventions` hook denies malformed commit messages, branch names and PR titles, and warns on PRs over 300 changed lines. A repo with its own conventions opts out with a commitlint config or `git config claude.conventions false`. The `git_safety` hook denies force-pushes, pushes to `main`, and commands that discard work.
+The `git_conventions` hook denies malformed commit messages, branch names and PR titles, and warns on PRs over 200 added lines. A repo with its own conventions opts out with a commitlint config or `git config claude.conventions false`. The `git_safety` hook denies force-pushes, pushes to `main`, and commands that discard work.
 
 ## Branches
 
