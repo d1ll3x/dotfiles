@@ -1,6 +1,7 @@
 # Dotfiles deployed through mise bootstrap or `mise dot apply`
 
 [dotfile_groups]
+copilot = { target = "~/.copilot" }
 gh = { target = "~/.config/gh" }
 git = { target = "~/.config/git" }
 herdr = { target = "~/.config/herdr" }
