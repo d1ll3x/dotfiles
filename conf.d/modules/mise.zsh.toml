@@ -5,11 +5,10 @@ zsh = "latest"
 login_shell = "zsh"
 
 [dotfiles."~/.zshenv"]
-source = "../../dotfiles/zsh/.zshenv"
+source = "../../dotfiles/.zshenv"
 mode = "template"
 
 [dotfiles."~/.config/zsh"]
-source = "../../dotfiles/zsh"
+source = "../../dotfiles/.config/zsh"
 mode = "symlink-each"
 manifest = "git"
-exclude = [".zshenv"]
