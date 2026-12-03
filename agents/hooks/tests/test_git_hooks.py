@@ -248,6 +248,9 @@ class Conventions(Case):
             out = hook(self.name, c, at)
             self.assertIn("201 added lines", out["systemMessage"])
             self.assertNotIn("permissionDecision", out["hookSpecificOutput"])
+        (WT / "f").write_text("")
+        git("commit", "-qam", "feat: z", cwd=WT)
+        self.assertEqual(hook(self.name, f"{cmd} --base HEAD~1", WT), {})
 
     def test_repo_opt_out(self) -> None:
         repo = TMP / "own"
