@@ -47,7 +47,7 @@ Done when the worktree exists on the new branch at the tip of `origin/main`.
 
 ### Open a pull request
 
-Once the task's done criterion holds and lint and tests are green, use the `open-pr` skill.
+Once the task's done criterion holds, lint and tests are green, and I've approved the push, use the `open-pr` skill. Merging is mine.
 
 ### Clean up merged branches
 
