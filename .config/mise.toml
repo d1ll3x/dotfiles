@@ -1,0 +1,17 @@
+# Repo checks. Adopted, this repo is ~/.config/mise, where a root mise.toml,
+# mise.lock or conf.d/ file is global config; .config/ stays project-only.
+
+[tools]
+ruff = "0.17.6"
+
+[tasks.lint]
+run = [
+  "ruff check --no-cache dotfiles/.agents/issue-reconciler",
+  "ruff format --check --no-cache dotfiles/.agents/issue-reconciler",
+]
+
+[tasks.test]
+env = { PYTHONDONTWRITEBYTECODE = "1" }
+run = [
+  "python3 -m unittest discover -s dotfiles/.agents/issue-reconciler/tests -t dotfiles/.agents/issue-reconciler",
+]

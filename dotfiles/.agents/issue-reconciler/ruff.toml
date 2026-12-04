@@ -1,0 +1,14 @@
+target-version = "py314"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PTH", "PL"]
+ignore = [
+  "PLR0911",
+  "PLR0912",
+  "PLR0913", # digest and state records take one argument per field
+  "PLR2004",
+  "RUF001",
+  "SIM905",
+  "E501",
+]
