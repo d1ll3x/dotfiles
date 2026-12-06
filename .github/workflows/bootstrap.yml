@@ -53,10 +53,12 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           ref=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
-          skip=()
-          if [ "$PROFILE" = desktop ]; then skip=(--skip packages); fi
-          mise ${PROFILE:+-E "$PROFILE"} bootstrap "${skip[@]}" \
-            --adopt "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git?ref=$ref" --save-env --yes
+          args=()
+          if [ -n "$PROFILE" ]; then args+=(-E "$PROFILE"); fi
+          bootstrap_args=(--adopt "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git?ref=$ref" --yes)
+          if [ -n "$PROFILE" ]; then bootstrap_args+=(--save-env); fi
+          if [ "$PROFILE" = desktop ]; then bootstrap_args+=(--skip packages); fi
+          mise "${args[@]}" bootstrap "${bootstrap_args[@]}"
       - name: Check mise config files load
         run: |
           mise config ls
@@ -75,6 +77,9 @@ jobs:
           [ -f "$HOME/.zshenv" ] || { echo "::error::~/.zshenv missing"; fail=1; }
           exit "$fail"
       - name: Check interactive zsh starts cleanly
+        # script gives zsh a terminal, so zle works as it does in a real one.
         run: |
-          zsh -i -c exit 2> zsh.err
-          if [ -s zsh.err ]; then cat zsh.err; echo "::error::zsh -i printed errors"; exit 1; fi
+          # The first start clones antidote plugins and logs that; ignore it.
+          script -qec 'zsh -i -c exit' /dev/null > /dev/null 2>&1 || true
+          script -qec 'zsh -i -c exit' /dev/null > zsh.out 2>&1
+          if [ -s zsh.out ]; then cat zsh.out; echo "::error::zsh -i printed output"; exit 1; fi
