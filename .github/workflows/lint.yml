@@ -13,8 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # mise/ holds the deployed dotfiles config, not the repo's lint tools.
-  MISE_IGNORED_CONFIG_PATHS: ${{ github.workspace }}/mise
   MISE_YES: "1"
   GITHUB_TOKEN: ${{ github.token }}
 
@@ -28,6 +26,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Configure git and mise
+        # mise/ holds the deployed dotfiles config, not the repo's lint tools.
+        # github.workspace is the host path in container jobs, so use the env var.
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "MISE_IGNORED_CONFIG_PATHS=$GITHUB_WORKSPACE/mise" >> "$GITHUB_ENV"
       - run: mise trust mise.toml && mise install
       - run: mise run lint
