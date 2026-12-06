@@ -1,0 +1,29 @@
+# The current version of the config schema
+version: 1
+
+git_protocol: https
+editor:
+prompt: enabled
+prefer_editor_prompt: disabled
+pager:
+http_unix_socket:
+browser:
+color_labels: enabled
+accessible_colors: disabled
+accessible_prompter: disabled
+spinner: enabled
+telemetry: disabled
+
+aliases:
+  co: pr checkout
+  clone: repo clone
+  browse: repo view --web
+  prs: pr list
+  issues: issue list
+  checks: pr checks --watch
+  runs: run list
+  watch: run watch
+  failed: run view --log-failed
+  mine: pr list --author @me
+  review: pr list --search "review-requested:@me"
+  sync: repo sync
