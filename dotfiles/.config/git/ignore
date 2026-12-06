@@ -22,7 +22,7 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 *~
-.sublime-workspace
+*.sublime-workspace
 
 # Logs
 log/
