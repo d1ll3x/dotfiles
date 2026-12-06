@@ -1,6 +1,6 @@
 # 🏠 Dotfiles
 
-My personal opinionated dotfiles collection. deployed and  managed by [mise](https://mise.jdx.dev), [Renovate](https://docs.renovatebot.com/modules/manager/mise/) and [Github Actions](https://mise.jdx.dev/continuous-integration.html).
+My personal opinionated dotfiles collection. deployed and managed by [mise](https://mise.jdx.dev), [Renovate](https://docs.renovatebot.com/modules/manager/mise/) and [Github Actions](https://mise.jdx.dev/continuous-integration.html).
 
 ## Requirements
 
