@@ -24,6 +24,7 @@ steps {
     check = "for f in {{files}}; do zsh -fn -- \"$f\" || exit 1; done"
   }
 
+  ["actions"] = Builtins.actionlint
   ["markdown"] = Builtins.rumdl
   ["ruff-lint"] = Builtins.ruff
   ["ruff-format"] = (Builtins.ruff_format) {
