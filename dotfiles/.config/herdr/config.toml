@@ -1,0 +1,12 @@
+onboarding = false
+
+[ui.toast]
+delivery = "system"
+
+[ui]
+status_indicators = "symbols"
+prompt_new_workspace_name = true
+
+[theme]
+name = "kanagawa"
+auto_switch = false
