@@ -51,13 +51,13 @@
   insteadOf = "gh:"
 
 [credential "https://github.com"]
-	helper = 
-	helper = !gh auth git-credential
+  helper = 
+  helper = !gh auth git-credential
 [credential "https://gist.github.com"]
-	helper = 
-	helper = !gh auth git-credential
+  helper = 
+  helper = !gh auth git-credential
 [gpg "ssh"]
-	allowedSignersFile = ~/.config/git/allowed_signers
+  allowedSignersFile = ~/.config/git/allowed_signers
 
 # untracked file for personalized git settings
 [include]
