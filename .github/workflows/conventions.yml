@@ -14,18 +14,22 @@ concurrency:
 env:
   # mise/ holds the deployed dotfiles config, not the repo's lint tools.
   MISE_IGNORED_CONFIG_PATHS: ${{ github.workspace }}/mise
+  MISE_YES: "1"
+  GITHUB_TOKEN: ${{ github.token }}
 
 jobs:
   commits:
     runs-on: ubuntu-latest
+    container: jdxcode/mise:2026.12.4-debian@sha256:b761c6a33dbc86da173005139c9dfc5fe008586154a083ece3c0c4921056e0f6
     steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          install_args: hk
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: mise trust mise.toml && mise install hk
       - run: .github/scripts/check-conventions.sh
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
