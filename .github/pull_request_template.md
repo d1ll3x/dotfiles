@@ -15,6 +15,7 @@
 - [ ] Manual testing
 
 ## Checklist
+
 - [ ] Self-reviewed
 - [ ] Tests pass
 - [ ] Docs updated

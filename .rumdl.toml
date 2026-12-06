@@ -1,0 +1,7 @@
+[global]
+# Prose is not hard-wrapped.
+disable = ["MD013"]
+
+[per-file-ignores]
+# PR template starts at section headings by design.
+".github/pull_request_template.md" = ["MD041"]
