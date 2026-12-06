@@ -1,0 +1,33 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+steps {
+  ["hk-validate"] = Builtins.hk_validate
+  ["betterleaks"] = Builtins.betterleaks
+
+  ["mise-format"] = (Builtins.mise_config_dir) {
+    glob = List("mise.toml", "mise/*.toml")
+  }
+  ["toml-lint"] = Builtins.tombi
+  ["toml-format"] = (Builtins.tombi_format) {
+    exclude = List("mise.toml", "mise/*.toml")
+  }
+
+  ["nvim-lua"] = new Step {
+    glob = "dotfiles/.config/nvim/**/*.lua"
+    check = "stylua --config-path dotfiles/.config/nvim/stylua.toml --check {{files}}"
+    fix = "stylua --config-path dotfiles/.config/nvim/stylua.toml {{files}}"
+  }
+
+  // .zshenv is a mise template. Check its rendered contents separately.
+  ["zsh-syntax"] = new Step {
+    glob = List("**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
+    check = "for f in {{files}}; do zsh -fn -- \"$f\" || exit 1; done"
+  }
+
+  ["markdown"] = Builtins.rumdl
+  ["ruff-lint"] = Builtins.ruff
+  ["ruff-format"] = (Builtins.ruff_format) {
+    depends = "ruff-lint"
+  }
+}
