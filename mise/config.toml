@@ -1,5 +1,5 @@
 [vars]
-ssh_identity_file = "{% if 'desktop' not in mise_env %}{{ env.HOME }}/.ssh/id_ed25519{% endif %}"
+ssh_identity_file = "{% if 'desktop' not in mise_env | default(value=[]) %}{{ env.HOME }}/.ssh/id_ed25519{% endif %}"
 
 [bootstrap.hooks.pre-dotfiles]
 description = "Ensure local id_ed25519 SSH key exists"
