@@ -19,7 +19,6 @@ steps {
     fix = "stylua --config-path dotfiles/.config/nvim/stylua.toml {{files}}"
   }
 
-  // .zshenv is a mise template. Check its rendered contents separately.
   ["zsh-syntax"] = new Step {
     glob = List("**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
     check = "for f in {{files}}; do zsh -fn -- \"$f\" || exit 1; done"
