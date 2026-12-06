@@ -1,5 +1,4 @@
 auto_env = true
 
 [env_sets]
-
 desktop = ["desktop"]

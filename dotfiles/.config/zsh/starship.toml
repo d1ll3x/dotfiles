@@ -1,4 +1,4 @@
-"$schema" = 'https://starship.rs/config-schema.json'
+"$schema" = "https://starship.rs/config-schema.json"
 
 format = """
 [╭](fg:muted)🌊 $username\
@@ -30,7 +30,7 @@ aqua = "#7AA89F"
 show_always = false
 style_user = "fg:yellow bold"
 style_root = "fg:red bold"
-format = '[$user]($style) '
+format = "[$user]($style) "
 
 [character]
 format = """
@@ -40,7 +40,7 @@ error_symbol = "[](fg:red bold)"
 
 [directory]
 style = "fg:blue bold"
-format = '([$path]($style)) '
+format = "([$path]($style)) "
 truncation_length = 3
 truncation_symbol = "…/"
 
@@ -53,17 +53,17 @@ truncation_symbol = "…/"
 [git_branch]
 style = "fg:purple"
 symbol = ""
-format = '(| [$symbol]($style) $branch) '
+format = "(| [$symbol]($style) $branch) "
 
 [git_status]
 style = "fg:orange"
-format = '([$all_status]($style)) '
+format = "([$all_status]($style)) "
 
 [kubernetes]
 style = "fg:yellow bold"
-format = ' (| [$context]($style)( in [$namespace](fg:cyan))) '
+format = " (| [$context]($style)( in [$namespace](fg:cyan))) "
 
 [time]
 disabled = false
 time_format = "%R"
-format = '[| $time](fg:aqua)'
+format = "[| $time](fg:aqua)"
