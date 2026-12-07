@@ -51,8 +51,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "MISE_CONFIG_DIR=$HOME/.config/mise" >> "$GITHUB_ENV"
       - name: Bootstrap
-        # The README's command, adopting this branch instead of the default one.
-        # Runs outside the checkout so the repo's own mise config stays out of it.
+        # The README's command on this branch, run outside the checkout to keep its mise config out.
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.12.4
@@ -73,8 +72,7 @@ jobs:
           mise config ls | grep -q 'config.linux.toml'
           if [ "$PROFILE" = desktop ]; then mise config ls | grep -q 'config.desktop.toml'; fi
       - name: Preview the packages part
-        # Bootstrap skipped it; this shows its hooks and installs without
-        # running them, so a config error still fails the job.
+        # Bootstrap skipped it; a dry run still fails on a config error.
         run: mise bootstrap --dry-run --only packages
       - name: Check dotfiles are deployed
         run: |

@@ -23,8 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Configure git and mise
-        # mise/ holds the deployed dotfiles config, not the repo's lint tools.
-        # github.workspace is the host path in container jobs, so use the env var.
+        # Ignore mise/, the deployed dotfiles config; $GITHUB_WORKSPACE is the container path.
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "MISE_IGNORED_CONFIG_PATHS=$GITHUB_WORKSPACE/mise" >> "$GITHUB_ENV"
