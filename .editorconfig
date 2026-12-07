@@ -1,0 +1,9 @@
+root = true
+
+# Read by shfmt.
+[{*.sh,*.bash,*.zsh,.zshenv,.zprofile,.zshrc,.zstyles}]
+indent_style = space
+indent_size = 2
+
+[{*.zsh,.zshenv,.zprofile,.zshrc,.zstyles}]
+shell_variant = zsh

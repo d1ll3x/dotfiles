@@ -19,9 +19,10 @@ steps {
     fix = "stylua --config-path dotfiles/.config/nvim/stylua.toml {{files}}"
   }
 
-  ["zsh-syntax"] = new Step {
-    glob = List("**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
-    check = "for f in {{files}}; do zsh -fn -- \"$f\" || exit 1; done"
+  // Dialect and indent come from .editorconfig.
+  ["shell-format"] = (Builtins.shfmt) {
+    match_any = null
+    glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zshenv", "**/.zprofile", "**/.zshrc", "**/.zstyles")
   }
 
   ["actions"] = Builtins.actionlint
