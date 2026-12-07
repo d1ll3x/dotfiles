@@ -35,6 +35,13 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Create the ssh key
+        # mise-action keeps stdin open, so the hook's ssh-keygen would wait for a passphrase.
+        if: matrix.profile == ''
+        run: |
+          apt-get update -qq && apt-get install -y -qq openssh-client
+          install -d -m 700 "$HOME/.ssh"
+          ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_ed25519"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
