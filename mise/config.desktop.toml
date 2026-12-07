@@ -1,8 +1,8 @@
 [bootstrap.packages]
-"bitwarden" = "latest"
+"flatpak-user:com.bitwarden.desktop" = "latest"
 
 [vars]
-ssh_identity_agent = "~/.bitwarden-ssh-agent.sock"
+ssh_identity_agent = "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
 
 [settings]
 lockfile = true
