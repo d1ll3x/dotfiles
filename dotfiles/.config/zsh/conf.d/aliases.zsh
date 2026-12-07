@@ -1,6 +1,6 @@
 # ~/.config/zsh/conf.d/aliases.zsh
 
-# fancy ls 
+# fancy ls
 alias ls='eza --icons'
 alias ll='eza -lh --icons --git'
 alias la='eza -lah --icons --git'

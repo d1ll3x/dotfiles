@@ -6,7 +6,7 @@ zstyle ':zephyr:plugin:completion' 'use-xdg-basedirs' 'yes'
 zstyle ':completion:*:git-checkout:*' sort false
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 zstyle ':completion:*' menu no
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'                       # Recommended alias cd='z'
+zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath' # Recommended alias cd='z'
 
 # Editor
 zstyle ':zephyr:plugin:editor' magic-enter yes

@@ -1,4 +1,3 @@
-
 # Antidote zsh plugin manager
 
 : ${ANTIDOTE_HOME:=${XDG_CACHE_HOME:-~/.cache}/repos}
