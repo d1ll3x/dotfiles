@@ -44,4 +44,5 @@ Tools are installed based on the profile you select and the operating system you
 
 Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates; `desktop` loads `mise/config.desktop.toml`.
 
+- ci: set by GitHub Actions; the repo's `mise.ci.toml` holds its CI tasks
 - desktop
