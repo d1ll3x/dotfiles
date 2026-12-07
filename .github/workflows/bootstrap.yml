@@ -38,27 +38,34 @@ jobs:
       - name: Install prerequisites
         run: |
           apt-get update -qq
-          apt-get install -y -qq git openssh-client
+          apt-get install -y -qq openssh-client
           # Desktop packages use Arch names, so that job skips the packages
           # part and installs zsh here instead.
           if [ "$PROFILE" = desktop ]; then apt-get install -y -qq zsh; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Use the default mise config dir
+      - name: Configure git and mise
         # The image sets MISE_CONFIG_DIR=/mise; --adopt needs an empty one.
-        run: echo "MISE_CONFIG_DIR=$HOME/.config/mise" >> "$GITHUB_ENV"
-      - name: Bootstrap
-        # The README's command, adopting this branch instead of the default one.
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ref=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}
-          args=()
-          if [ -n "$PROFILE" ]; then args+=(-E "$PROFILE"); fi
-          bootstrap_args=(--adopt "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git?ref=$ref" --yes)
-          if [ -n "$PROFILE" ]; then bootstrap_args+=(--save-env); fi
-          if [ "$PROFILE" = desktop ]; then bootstrap_args+=(--skip packages); fi
-          mise "${args[@]}" bootstrap "${bootstrap_args[@]}"
+          echo "MISE_CONFIG_DIR=$HOME/.config/mise" >> "$GITHUB_ENV"
+      - name: Bootstrap
+        # The README's command, adopting this branch instead of the default one.
+        # Runs outside the checkout so the repo's own mise config stays out of it.
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.4
+          mise_env: ${{ matrix.profile && format('ci,{0}', matrix.profile) || 'ci' }}
+          # runner.temp is the host path in container jobs.
+          working_directory: /tmp
+          # A smoke test of a fresh machine starts without restored tools.
+          cache: false
+          bootstrap: true
+          bootstrap_skip: ${{ matrix.profile == 'desktop' && 'packages' || '' }}
+          bootstrap_args: >-
+            --adopt ${{ github.server_url }}/${{ github.repository }}.git?ref=${{ github.head_ref || github.ref_name }}
+            --yes
       - name: Check mise config files load
         run: |
           mise config ls
