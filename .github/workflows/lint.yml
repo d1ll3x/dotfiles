@@ -12,25 +12,26 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  MISE_YES: "1"
-  GITHUB_TOKEN: ${{ github.token }}
-
 jobs:
   hk:
     runs-on: ubuntu-latest
     container: jdxcode/mise:2026.12.4-debian@sha256:b761c6a33dbc86da173005139c9dfc5fe008586154a083ece3c0c4921056e0f6
     steps:
-      - name: Install git and zsh
-        run: apt-get update -qq && apt-get install -y -qq git zsh
+      - name: Install zsh
+        run: apt-get update -qq && apt-get install -y -qq zsh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Configure git and mise
-        # mise/ holds the deployed dotfiles config, not the repo's lint tools.
-        # github.workspace is the host path in container jobs, so use the env var.
+        # Ignore mise/, the deployed dotfiles config; $GITHUB_WORKSPACE is the container path.
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           echo "MISE_IGNORED_CONFIG_PATHS=$GITHUB_WORKSPACE/mise" >> "$GITHUB_ENV"
-      - run: mise trust mise.toml && mise install
-      - run: mise run lint
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.4
+          mise_env: ci
+      # Runs the hk pinned in mise.toml.
+      - uses: jdx/hk-action@010c88ef0d95f8abe028a35e999333363df0ac00 # v0.1.0
+        with:
+          install: false
