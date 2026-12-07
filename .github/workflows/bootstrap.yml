@@ -42,6 +42,12 @@ jobs:
           # Desktop packages use Arch names, so that job skips the packages
           # part and installs zsh here instead.
           if [ "$PROFILE" = desktop ]; then apt-get install -y -qq zsh; fi
+          # mise-action keeps stdin open, so the pre-dotfiles hook's ssh-keygen
+          # would wait for a passphrase. Give it the key it would create.
+          if [ -z "$PROFILE" ]; then
+            install -d -m 700 "$HOME/.ssh"
+            ssh-keygen -q -t ed25519 -N "" -f "$HOME/.ssh/id_ed25519"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
