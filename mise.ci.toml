@@ -1,0 +1,3 @@
+[tasks.conventions]
+description = "Check the PR title and commit subjects"
+run = ".github/scripts/check-conventions.sh"
