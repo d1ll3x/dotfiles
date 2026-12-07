@@ -36,9 +36,8 @@ jobs:
         shell: bash
     steps:
       - name: Install zsh
-        # Debian's apt has no bitwarden package, so the desktop job skips the
-        # packages part and installs zsh here instead.
-        if: matrix.profile == 'desktop'
+        # Bootstrap skips the packages part to keep CI fast, so zsh, which the
+        # login shell and the zsh check need, is installed here instead.
         run: apt-get update -qq && apt-get install -y -qq zsh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,7 +59,7 @@ jobs:
           # A smoke test of a fresh machine starts without restored tools.
           cache: false
           bootstrap: true
-          bootstrap_skip: ${{ matrix.profile == 'desktop' && 'packages' || '' }}
+          bootstrap_skip: packages
           bootstrap_args: >-
             --adopt ${{ github.server_url }}/${{ github.repository }}.git?ref=${{ github.head_ref || github.ref_name }}
             --yes
@@ -69,6 +68,10 @@ jobs:
           mise config ls
           mise config ls | grep -q 'config.linux.toml'
           if [ "$PROFILE" = desktop ]; then mise config ls | grep -q 'config.desktop.toml'; fi
+      - name: Preview the packages part
+        # Bootstrap skipped it; this shows its hooks and installs without
+        # running them, so a config error still fails the job.
+        run: mise bootstrap --dry-run --only packages
       - name: Check dotfiles are deployed
         run: |
           fail=0
