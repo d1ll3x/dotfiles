@@ -35,10 +35,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Install zsh
-        # Bootstrap skips the packages part to keep CI fast, so zsh, which the
-        # login shell and the zsh check need, is installed here instead.
-        run: apt-get update -qq && apt-get install -y -qq zsh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
