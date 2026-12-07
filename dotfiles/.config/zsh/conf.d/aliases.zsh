@@ -17,6 +17,7 @@ alias top='btop'
 alias rg='rg --color=auto'
 alias diff='diff --color=auto'
 alias df='df -h'
+alias wsc='wt switch --create --execute=claude'
 
 # neovim btw
 alias vim='nvim'
