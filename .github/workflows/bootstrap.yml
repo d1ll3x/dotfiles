@@ -35,6 +35,9 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Install zsh
+        # Bootstrap skips packages, so install zsh for the login shell and the zsh check.
+        run: apt-get update -qq && apt-get install -y -qq zsh
       - name: Create the ssh key
         # mise-action keeps stdin open, so the hook's ssh-keygen would wait for a passphrase.
         if: matrix.profile == ''
