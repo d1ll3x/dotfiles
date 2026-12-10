@@ -10,3 +10,7 @@ tombi = "1.9.6"
 
 [tasks.lint]
 run = "hk check --all"
+
+# Register hk's git hooks (pre-commit, commit-msg) after tools are installed.
+[hooks]
+postinstall = "hk install"
