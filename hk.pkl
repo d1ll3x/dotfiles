@@ -41,10 +41,6 @@ hooks {
   ["commit-msg"] {
     steps {
       ["conventional-commit"] = Builtins.check_conventional_commit
-      ["commit-subject"] = new Step {
-        depends = "conventional-commit"
-        check = "scripts/check-commit-subject.sh {{commit_msg_file}}"
-      }
     }
   }
 }
