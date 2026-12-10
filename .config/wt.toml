@@ -1,0 +1,2 @@
+# Trust the new worktree's mise config, so the lint tools and hk's git hooks work in it.
+pre-start = "mise trust {{ worktree_path }}"
