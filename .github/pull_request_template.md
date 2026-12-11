@@ -11,7 +11,6 @@
 
 - [ ] Commits are atomic
 - [ ] Self-reviewed
-- [ ] Tested locally
 - [ ] Tests updated (optional)
 - [ ] Docs updated (optional)
 
