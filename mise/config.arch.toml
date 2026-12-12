@@ -1,0 +1,13 @@
+[bootstrap.packages]
+"pacman:bitwarden" = "latest"
+
+[vars]
+ssh_identity_agent = "~/.bitwarden-ssh-agent.sock"
+
+[settings]
+lockfile = true
+
+[tools]
+bitwarden = "2026.11.1"
+bitwarden-secrets-manager = "2.1.0"
+claude = "2.1.334"
