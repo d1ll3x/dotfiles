@@ -1,9 +1,7 @@
 # Global settings
-# Sibling of the repo, prefixed with its name: ~/code/foo -> ~/code/foo.feature-x
-worktree-path = "{{ repo_path }}/../{{ repo }}.{{ branch | sanitize }}"
-
-[projects."gh:d1ll3x/dotfiles"]
-# Bare layout (dotfiles/.bare): put worktrees next to main/, not as .bare.<branch>.
+# Bare layout: put worktrees next to main/, not as .bare.<branch>.
 worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
-# Trust the new worktree's mise config, so the lint tools and hk's git hooks work in it.
+
+[projects."gh:d1ll3x/*"]
+# Trust new worktree's mise config, so the lint tools and hk's git hooks work in it.
 pre-start = "mise trust {{ worktree_path }}"
