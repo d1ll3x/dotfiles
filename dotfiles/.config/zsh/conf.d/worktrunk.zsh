@@ -15,3 +15,10 @@ if [[ ! -s $_wt_init || $_wt_bin -nt $_wt_init ]]; then
 fi
 source $_wt_init
 unset _wt_bin _wt_init
+
+# aliases
+alias wtl='wt list'
+alias wts='wt switch'
+alias wtr='wt remove'
+alias wtc='wt switch --create'
+alias wtcc='wt switch --create --execute=claude'
