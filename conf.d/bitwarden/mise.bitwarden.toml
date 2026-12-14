@@ -1,11 +1,4 @@
-# Bitwarden: desktop app from Flathub (its SSH agent serves ~/.ssh/config) and CLIs.
-# Requires the desktop environment, which installs Flatpak and adds Flathub.
-[bootstrap.packages]
-"flatpak-user:com.bitwarden.desktop" = "latest"
-
-[vars]
-ssh_identity_agent = "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
-
+# Bitwarden: CLIs. The desktop app and its SSH agent live in the desktop module.
 [tools]
 bitwarden = "2026.11.1"
 bitwarden-secrets-manager = "2.1.0"

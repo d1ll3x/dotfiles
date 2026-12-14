@@ -1,5 +1,5 @@
 # SSH: ~/.ssh/config, authenticating with the agent in ssh_identity_agent
-# when a module sets it (bitwarden does), else with a local id_ed25519 key.
+# when a module sets it (desktop does), else with a local id_ed25519 key.
 [vars]
 ssh_identity_file = "{{ env.HOME }}/.ssh/id_ed25519"
 

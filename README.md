@@ -27,8 +27,8 @@ Tools are installed based on the profile you select and the operating system you
 - `ssh`: `~/.ssh/config`, using the Bitwarden SSH agent or a local key
 - `git`: git, github-cli, lazygit, worktrunk
 - `neovim`: neovim (LazyVim) and node
-- `bitwarden`: Bitwarden desktop (Flatpak; needs `desktop`), bitwarden and bitwarden-secrets-manager CLIs
-- `desktop`: Spotify; on Linux, Flatpak with the Flathub remote
+- `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs
+- `desktop`: Bitwarden desktop (Linux) and Spotify; on Linux, Flatpak with the Flathub remote
 - `agents`: [herdr](https://herdr.dev/) and claude
 
 ### Profiles

@@ -4,10 +4,16 @@
 # Linux desktop prerequisites
 flatpak = { os = "linux" }
 
+# Bitwarden (its SSH agent serves ~/.ssh/config)
+"flatpak-user:com.bitwarden.desktop" = { os = "linux" }
+
 # Spotify
 "flatpak-user:com.spotify.Client" = { os = "linux" }
 "brew-cask:spotify" = { os = "macos" }
 "winget:Spotify.Spotify" = { os = "windows" }
+
+[vars]
+ssh_identity_agent = "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
 
 [bootstrap.hooks.pre-packages]
 description = "Configure Flatpak and Flathub"
