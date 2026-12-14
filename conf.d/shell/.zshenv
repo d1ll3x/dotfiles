@@ -13,9 +13,6 @@ export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 export EDITOR="nvim"
 export VISUAL="nvim"
 
-# Prompt
-export STARSHIP_CONFIG="$ZDOTDIR/starship.toml"
-
 # PATH
 # Ensure path arrays do not contain duplicates.
 typeset -gU path fpath

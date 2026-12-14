@@ -16,16 +16,6 @@ flatpak remote-add --user --if-not-exists \
     flathub https://flathub.org/repo/flathub.flatpakrepo
 '''
 
-[bootstrap.packages]
-zsh = "latest"
-
-[bootstrap.user]
-login_shell = "zsh"
-
-[dotfiles."~/.zshenv"]
-source = "../../dotfiles/.zshenv"
-mode = "template"
-
 [dotfiles."~/.config/"]
 source = "../../dotfiles/.config/"
 mode = "symlink-each"
@@ -39,7 +29,6 @@ fd = "10.5.2"
 fzf = "0.75.0"
 ripgrep = "16.0.0"
 eza = "0.23.5"
-starship = "1.27.0"
 jq = "1.8.2"
 lazygit = "0.66.3"
 neovim = "0.12.6"
