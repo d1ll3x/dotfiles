@@ -28,7 +28,7 @@ Tools are installed based on the profile you select and the operating system you
 - `git`: git, github-cli, lazygit, worktrunk
 - `neovim`: neovim (LazyVim) and node
 - `bitwarden`: Bitwarden desktop (Flatpak; needs `desktop`), bitwarden and bitwarden-secrets-manager CLIs
-- `desktop`: on Linux, Flatpak with the Flathub remote
+- `desktop`: Spotify; on Linux, Flatpak with the Flathub remote
 - `agents`: [herdr](https://herdr.dev/) and claude
 
 ### Profiles

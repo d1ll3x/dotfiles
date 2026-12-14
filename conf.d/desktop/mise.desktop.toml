@@ -1,8 +1,13 @@
-# Desktop: Flatpak and Flathub on Linux.
+# Desktop: GUI apps, with Flatpak and Flathub on Linux.
 [bootstrap.packages]
 
 # Linux desktop prerequisites
 flatpak = { os = "linux" }
+
+# Spotify
+"flatpak-user:com.spotify.Client" = { os = "linux" }
+"brew-cask:spotify" = { os = "macos" }
+"winget:Spotify.Spotify" = { os = "windows" }
 
 [bootstrap.hooks.pre-packages]
 description = "Configure Flatpak and Flathub"
