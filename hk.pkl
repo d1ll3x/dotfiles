@@ -14,9 +14,9 @@ steps {
   }
 
   ["nvim-lua"] = new Step {
-    glob = "dotfiles/.config/nvim/**/*.lua"
-    check = "stylua --config-path dotfiles/.config/nvim/stylua.toml --check {{files}}"
-    fix = "stylua --config-path dotfiles/.config/nvim/stylua.toml {{files}}"
+    glob = "conf.d/neovim/nvim/**/*.lua"
+    check = "stylua --config-path conf.d/neovim/nvim/stylua.toml --check {{files}}"
+    fix = "stylua --config-path conf.d/neovim/nvim/stylua.toml {{files}}"
   }
 
   // Dialect and indent come from .editorconfig.
