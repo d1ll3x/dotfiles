@@ -5,7 +5,6 @@ manifest = "git"
 
 [tools]
 neovim = "0.12.6"
-herdr = "0.9.5"
 
 # Runtime
 node = "26.13.1" # LTS - required by neovim

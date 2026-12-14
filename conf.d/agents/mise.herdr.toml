@@ -1,0 +1,8 @@
+# Herdr: terminal multiplexer for coding agents.
+[tools]
+herdr = "0.9.5"
+
+[dotfiles."~/.config/herdr/"]
+source = "herdr/"
+mode = "symlink-each"
+manifest = "git"
