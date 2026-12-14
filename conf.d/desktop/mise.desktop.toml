@@ -1,0 +1,15 @@
+# Desktop: Flatpak and Flathub on Linux.
+[bootstrap.packages]
+
+# Linux desktop prerequisites
+flatpak = { os = "linux" }
+
+[bootstrap.hooks.pre-packages]
+description = "Configure Flatpak and Flathub"
+run = '''
+{% if os() == "linux" %}
+mise bootstrap packages apply flatpak --yes
+flatpak remote-add --user --if-not-exists flathub \
+  https://flathub.org/repo/flathub.flatpakrepo
+{% endif %}
+'''

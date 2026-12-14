@@ -27,12 +27,12 @@ Tools are installed based on the profile you select and the operating system you
 - `ssh`: `~/.ssh/config`, using the Bitwarden SSH agent or a local key
 - `git`: git, github-cli, lazygit, worktrunk
 - `neovim`: neovim (LazyVim) and node
-- `bitwarden`: Bitwarden desktop (Flatpak; needs `flatpak`), bitwarden and bitwarden-secrets-manager CLIs
-- `flatpak`: Flatpak with the Flathub remote
+- `bitwarden`: Bitwarden desktop (Flatpak; needs `desktop`), bitwarden and bitwarden-secrets-manager CLIs
+- `desktop`: on Linux, Flatpak with the Flathub remote
 - `agents`: [herdr](https://herdr.dev/) and claude
 
 ### Profiles
 
 Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates. An environment loads the matching `conf.d/<module>/mise.<env>.toml` files. Platform files such as `conf.d/cli/mise.linux.toml` load automatically.
 
-- personal-arch: Arch Linux with zsh, Flatpak, git, neovim, Bitwarden, herdr and claude
+- personal-arch: Arch Linux with zsh, desktop apps, git, neovim, Bitwarden, herdr and claude

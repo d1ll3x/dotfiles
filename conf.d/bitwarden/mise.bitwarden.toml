@@ -1,5 +1,5 @@
 # Bitwarden: desktop app from Flathub (its SSH agent serves ~/.ssh/config) and CLIs.
-# Requires the flatpak environment, which installs Flatpak and adds Flathub.
+# Requires the desktop environment, which installs Flatpak and adds Flathub.
 [bootstrap.packages]
 "flatpak-user:com.bitwarden.desktop" = "latest"
 
