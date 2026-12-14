@@ -20,9 +20,10 @@ steps {
   }
 
   // Dialect and indent come from .editorconfig.
+  // .zshenv is a mise template: shfmt would mangle its {% %} tags.
   ["shell-format"] = (Builtins.shfmt) {
     match_any = null
-    glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zshenv", "**/.zprofile", "**/.zshrc", "**/.zstyles")
+    glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
   }
 
   ["actions"] = Builtins.actionlint
