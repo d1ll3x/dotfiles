@@ -1,0 +1,33 @@
+# SSH: ~/.ssh/config, authenticating with the Bitwarden agent when the
+# bitwarden environment is selected, else with a local id_ed25519 key.
+[vars]
+ssh_identity_file = "{% if 'bitwarden' not in mise_env | default(value=[]) %}{{ env.HOME }}/.ssh/id_ed25519{% endif %}"
+
+[bootstrap.hooks.pre-dotfiles]
+description = "Ensure local id_ed25519 SSH key exists"
+run = '''
+install -d -m 700 "$HOME/.ssh"
+
+{% if vars.ssh_identity_file != "" %}
+key={{ vars.ssh_identity_file | quote }}
+
+if [ ! -e "$key" ] && [ ! -L "$key" ]; then
+  if [ -e "$key.pub" ] || [ -L "$key.pub" ]; then
+    echo "Public key exists without its private key" >&2
+    exit 1
+  fi
+
+  if [ ! -t 0 ]; then
+    echo "No terminal for a passphrase: skipping $key; rerun mise bootstrap in a terminal" >&2
+    exit 0
+  fi
+
+  ssh-keygen -t ed25519 -f "$key" -C "$(id -un)@$(hostname)"
+fi
+{% endif %}
+'''
+
+[dotfiles."~/.ssh/config"]
+source = "config"
+mode = "template"
+permissions = "0600"
