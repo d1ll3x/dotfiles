@@ -1,5 +1,6 @@
+# Bitwarden: desktop app (its SSH agent serves ~/.ssh/config) and CLIs.
 [bootstrap.packages]
-"pacman:bitwarden" = "latest"
+bitwarden = "latest"
 
 [vars]
 ssh_identity_agent = "~/.bitwarden-ssh-agent.sock"
