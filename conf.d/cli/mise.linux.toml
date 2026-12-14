@@ -1,0 +1,5 @@
+# CLI tools without a mise build for every platform (btop: Linux only;
+# eza: no macOS build).
+[tools]
+btop = "1.4.8"
+eza = "0.23.5"
