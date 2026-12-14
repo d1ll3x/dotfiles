@@ -4,11 +4,7 @@
 Host *
   # Authentication
 {% if mise_env is defined and "bitwarden" in mise_env %}
-{% if "flatpak" in mise_env %}
   IdentityAgent ~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock
-{% else %}
-  IdentityAgent ~/.bitwarden-ssh-agent.sock
-{% endif %}
   IdentitiesOnly no
 {% endif %}
   PreferredAuthentications publickey,password
