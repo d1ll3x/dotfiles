@@ -3,6 +3,9 @@
 [bootstrap.packages]
 "flatpak-user:com.bitwarden.desktop" = "latest"
 
+[vars]
+ssh_identity_agent = "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
+
 [tools]
 bitwarden = "2026.11.1"
 bitwarden-secrets-manager = "2.1.0"
