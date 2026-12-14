@@ -6,11 +6,11 @@ steps {
   ["betterleaks"] = Builtins.betterleaks
 
   ["mise-format"] = (Builtins.mise_config_dir) {
-    glob = List(".config/mise.toml", "mise/*.toml")
+    glob = List(".config/mise.toml", "config.toml", "conf.d/**/mise*.toml")
   }
   ["toml-lint"] = Builtins.tombi
   ["toml-format"] = (Builtins.tombi_format) {
-    exclude = List(".config/mise.toml", "mise/*.toml")
+    exclude = List(".config/mise.toml", "config.toml", "conf.d/**/mise*.toml")
   }
 
   ["nvim-lua"] = new Step {

@@ -23,16 +23,13 @@ zsh = "latest"
 login_shell = "zsh"
 
 [dotfiles."~/.zshenv"]
-source = "../dotfiles/.zshenv"
+source = "../../dotfiles/.zshenv"
 mode = "template"
 
 [dotfiles."~/.config/"]
-source = "../dotfiles/.config/"
+source = "../../dotfiles/.config/"
 mode = "symlink-each"
 manifest = "git"
-
-[settings]
-lockfile = true
 
 [tools]
 bat = "0.27.0"

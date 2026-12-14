@@ -1,4 +1,7 @@
+env_conf_d = true
 auto_env = true
 
+# Profiles: one distro per Linux install, plus feature modules.
+# Platform files (mise.linux.toml, ...) load automatically through auto_env.
 [env_sets]
-desktop = ["arch"]
+personal-arch = ["arch"]
