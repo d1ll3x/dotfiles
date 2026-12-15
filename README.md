@@ -20,28 +20,19 @@ Run this command to update:
 
 ### Tools
 
-Tools are installed based on the profile you select and the operating system you are running.
+Tools are installed based on the profile you select and the operating system you are running. Each module in `conf.d/` owns its tools and config:
 
-**Linux:**
-
-- bat
-- btop
-- zoxide
-- fd
-- fzf
-- ripgrep
-- eza
-- starship
-- jq
-- lazygit
-- neovim
-- github-cli
-- [herdr](https://herdr.dev/)
-- worktrunk
-- zsh
+- `cli`: bat, fd, fzf, jq, ripgrep, zoxide; btop and eza on Linux
+- `shell`: starship; zsh with the `zsh` environment
+- `ssh`: `~/.ssh/config`, using the Bitwarden SSH agent or a local key
+- `git`: git, github-cli, lazygit, worktrunk
+- `neovim`: neovim (LazyVim) and node
+- `bitwarden`: Bitwarden desktop, bitwarden and bitwarden-secrets-manager CLIs
+- `flatpak`: Flatpak with the Flathub remote
+- `agents`: [herdr](https://herdr.dev/) and claude
 
 ### Profiles
 
-Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates; `desktop` loads `mise/config.arch.toml`.
+Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates. An environment loads the matching `conf.d/<module>/mise.<env>.toml` files. Platform files such as `conf.d/cli/mise.linux.toml` load automatically.
 
-- desktop
+- personal-arch: Arch Linux with zsh, Flatpak, git, neovim, Bitwarden, herdr and claude

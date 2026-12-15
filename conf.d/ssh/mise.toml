@@ -1,13 +1,13 @@
-[vars]
-ssh_identity_file = "{% if 'arch' not in mise_env | default(value=[]) %}{{ env.HOME }}/.ssh/id_ed25519{% endif %}"
+# SSH: ~/.ssh/config, authenticating with the Bitwarden agent when the
+# bitwarden environment is selected, else with ssh's default local key.
 
 [bootstrap.hooks.pre-dotfiles]
 description = "Ensure local id_ed25519 SSH key exists"
 run = '''
 install -d -m 700 "$HOME/.ssh"
 
-{% if vars.ssh_identity_file != "" %}
-key={{ vars.ssh_identity_file | quote }}
+{% if not (mise_env is defined and "bitwarden" in mise_env) %}
+key="$HOME/.ssh/id_ed25519"
 
 if [ ! -e "$key" ] && [ ! -L "$key" ]; then
   if [ -e "$key.pub" ] || [ -L "$key.pub" ]; then
@@ -26,6 +26,6 @@ fi
 '''
 
 [dotfiles."~/.ssh/config"]
-source = "../dotfiles/.ssh/config"
+source = "config"
 mode = "template"
 permissions = "0600"

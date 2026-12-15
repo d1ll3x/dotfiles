@@ -6,23 +6,24 @@ steps {
   ["betterleaks"] = Builtins.betterleaks
 
   ["mise-format"] = (Builtins.mise_config_dir) {
-    glob = List("mise.toml", "mise/*.toml")
+    glob = List(".config/mise.toml", "config.toml", "conf.d/**/mise*.toml")
   }
   ["toml-lint"] = Builtins.tombi
   ["toml-format"] = (Builtins.tombi_format) {
-    exclude = List("mise.toml", "mise/*.toml")
+    exclude = List(".config/mise.toml", "config.toml", "conf.d/**/mise*.toml")
   }
 
   ["nvim-lua"] = new Step {
-    glob = "dotfiles/.config/nvim/**/*.lua"
-    check = "stylua --config-path dotfiles/.config/nvim/stylua.toml --check {{files}}"
-    fix = "stylua --config-path dotfiles/.config/nvim/stylua.toml {{files}}"
+    glob = "conf.d/neovim/nvim/**/*.lua"
+    check = "stylua --config-path conf.d/neovim/nvim/stylua.toml --check {{files}}"
+    fix = "stylua --config-path conf.d/neovim/nvim/stylua.toml {{files}}"
   }
 
   // Dialect and indent come from .editorconfig.
+  // .zshenv is a mise template: shfmt would mangle its {% %} tags.
   ["shell-format"] = (Builtins.shfmt) {
     match_any = null
-    glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zshenv", "**/.zprofile", "**/.zshrc", "**/.zstyles")
+    glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
   }
 
   ["actions"] = Builtins.actionlint

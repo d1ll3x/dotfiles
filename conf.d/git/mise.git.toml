@@ -1,0 +1,26 @@
+# Git: git itself, GitHub CLI, lazygit and worktrunk, with their config.
+[bootstrap.packages]
+git = "latest"
+
+[tools]
+github-cli = "2.106.0"
+lazygit = "0.66.3"
+worktrunk = "0.83.0"
+
+[dotfiles."~/.config/git/config"]
+source = "config"
+mode = "symlink"
+
+[dotfiles."~/.config/git/ignore"]
+source = "ignore"
+mode = "symlink"
+
+[dotfiles."~/.config/gh/"]
+source = "gh/"
+mode = "symlink-each"
+manifest = "git"
+
+[dotfiles."~/.config/worktrunk/"]
+source = "worktrunk/"
+mode = "symlink-each"
+manifest = "git"

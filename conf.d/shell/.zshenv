@@ -10,11 +10,10 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 
 # Editor
+{% if mise_env is defined and "neovim" in mise_env %}
 export EDITOR="nvim"
 export VISUAL="nvim"
-
-# Prompt
-export STARSHIP_CONFIG="$ZDOTDIR/starship.toml"
+{% endif %}
 
 # PATH
 # Ensure path arrays do not contain duplicates.

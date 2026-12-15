@@ -1,0 +1,9 @@
+# Neovim (LazyVim) and node, which its plugins need.
+[tools]
+neovim = "0.12.6"
+node = "26.13.1"  # LTS
+
+[dotfiles."~/.config/nvim/"]
+source = "nvim/"
+mode = "symlink-each"
+manifest = "git"
