@@ -2,17 +2,12 @@
 [bootstrap.packages]
 git = "latest"
 
-[tools]
-github-cli = "2.106.0"
-lazygit = "0.66.3"
-worktrunk = "0.83.0"
-
 [dotfiles."~/.config/git/config"]
-source = "config"
+source = ".gitconfig"
 mode = "symlink"
 
 [dotfiles."~/.config/git/ignore"]
-source = "ignore"
+source = ".gitignore"
 mode = "symlink"
 
 [dotfiles."~/.config/gh/"]
@@ -24,3 +19,8 @@ manifest = "git"
 source = "worktrunk/"
 mode = "symlink-each"
 manifest = "git"
+
+[tools]
+github-cli = "2.106.0"
+lazygit = "0.66.3"
+worktrunk = "0.83.0"
