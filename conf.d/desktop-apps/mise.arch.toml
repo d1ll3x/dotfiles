@@ -1,0 +1,27 @@
+# Desktop apps on Arch Linux, with Flatpak and Flathub.
+# Same condition as the Bitwarden package: vars have no env selector.
+# desktop_apps_enabled guards the Flatpak setup hook so mise.wsl.toml can
+# disable it (auto_env names such as wsl are not exposed in mise_env).
+[vars]
+desktop_apps_enabled = "true"
+ssh_identity_agent = "{% if mise_env is defined and 'personal' in mise_env %}~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock{% endif %}"
+
+[bootstrap.packages]
+# Linux desktop prerequisites
+flatpak = "latest"
+
+# Bitwarden, personal machines only (its SSH agent serves ~/.ssh/config)
+"flatpak-user:com.bitwarden.desktop" = { env = "personal" }
+
+# Spotify
+"flatpak-user:com.spotify.Client" = "latest"
+
+[bootstrap.hooks.pre-packages]
+description = "Configure Flatpak and Flathub"
+run = '''
+{% if vars.desktop_apps_enabled == "true" %}
+mise bootstrap packages apply flatpak --yes
+flatpak remote-add --user --if-not-exists flathub \
+  https://flathub.org/repo/flathub.flatpakrepo
+{% endif %}
+'''

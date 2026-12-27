@@ -1,0 +1,4 @@
+# Desktop apps on Windows.
+[bootstrap.packages]
+"winget:Spotify.Spotify" = "latest"
+"winget:Bitwarden.Bitwarden" = { env = "personal" }

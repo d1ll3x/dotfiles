@@ -1,0 +1,8 @@
+# Disable Arch desktop packages and the Flathub setup hook inside WSL.
+[vars]
+desktop_apps_enabled = "false"
+
+[bootstrap.packages]
+flatpak = { skip = true }
+"flatpak-user:com.bitwarden.desktop" = { skip = true }
+"flatpak-user:com.spotify.Client" = { skip = true }
