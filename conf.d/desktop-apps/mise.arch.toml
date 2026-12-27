@@ -1,0 +1,19 @@
+[vars]
+# WSL needs an override because mise_env omits automatically detected platforms.
+desktop_apps_enabled = "true"
+ssh_identity_agent = "{% if mise_env is defined and 'personal' in mise_env %}~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock{% endif %}"
+
+[bootstrap.packages]
+flatpak = "latest"
+"flatpak-user:com.bitwarden.desktop" = { env = "personal" }
+"flatpak-user:com.spotify.Client" = "latest"
+
+[bootstrap.hooks.pre-packages]
+description = "Configure Flatpak and Flathub"
+run = '''
+{% if vars.desktop_apps_enabled == "true" %}
+mise bootstrap packages apply flatpak --yes
+flatpak remote-add --user --if-not-exists flathub \
+  https://flathub.org/repo/flathub.flatpakrepo
+{% endif %}
+'''

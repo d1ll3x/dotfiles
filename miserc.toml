@@ -1,8 +1,5 @@
 env_conf_d = true
 auto_env = true
 
-# Roles, combined with -E: workstation, then desktop or headless, then
-# optionally personal or work. Platform files (mise.linux.toml, ...) load
-# automatically through auto_env.
 [env_sets]
 workstation = ["dev-tools", "ai-tools"]

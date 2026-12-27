@@ -1,31 +1,57 @@
 # 🏠 Dotfiles
 
-My personal opinionated dotfiles collection. deployed and managed by [Mise](https://mise.jdx.dev), [Renovate](https://docs.renovatebot.com/modules/manager/mise/) and [Github Actions](https://mise.jdx.dev/continuous-integration.html).
+My personal dotfiles, managed with [mise](https://mise.jdx.dev), [Renovate](https://docs.renovatebot.com/modules/manager/mise/) and [GitHub Actions](https://mise.jdx.dev/continuous-integration.html).
 
 ## Requirements
 
-This project only requires **mise** to be installed: `curl -fsSL https://mise.run | sh`
+Install [mise](https://mise.jdx.dev) **2026.12.16 or newer** for automatic distro and WSL detection. Check with `mise --version`.
+
+```sh
+curl -fsSL https://mise.run | sh
+```
 
 On Windows, also add `%LOCALAPPDATA%\mise\shims` to your `PATH`, so that Git can start `nvim` and `gh`.
 
 ## Bootstrap
 
-Bootstrapping my dotfiles is really easy.
+> ⚠️ Bootstrap replaces your global mise configuration. Review the dotfiles first.
 
-> ⚠️ Bootstrapping my dotfiles will replace any present global mise config! Make sure you read and understand my dotfiles before running anything.
+Run the same command on native machines and inside WSL. Choose one profile.
 
-Run the following command to bootstrap:
-`mise -E <roles> bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars`
+```sh
+# Personal
+mise -E workstation,personal bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars
 
-For example, on a personal desktop:
-`mise -E workstation,desktop,personal bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars`
+# Work
+mise -E workstation,work bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars
+```
 
-`--prompt-vars` asks once for your Git name, email and signing key (`auto` uses the local SSH key; with the Bitwarden agent, paste your public key), and writes them to `~/.config/git/config.local`. That file is yours to edit: mise never overwrites it. Keep machine settings there, because `~/.config/git/config` is replaced on every bootstrap. Without a terminal it is skipped; rerun `mise bootstrap --prompt-vars` later.
+`--prompt-vars` asks for your Git name, email and SSH signing key. Choose `auto` for a local key or the Windows agent inside WSL. For native Bitwarden signing, paste the public key. Bootstrap replaces `~/.config/git/config` on each run. Keep machine-specific settings in `~/.config/git/config.local`, which mise creates only once. If you ran without a terminal, rerun `mise bootstrap --prompt-vars` interactively.
 
-Then run `gh auth login` once: Git uses that login for GitHub over HTTPS, the default for `gh:` addresses.
+Run `gh auth login` once per installation, including inside WSL. Git uses this login for GitHub HTTPS remotes and `gh:` addresses.
 
-Run this command to update:
-`mise bootstrap --update`
+Update with `mise bootstrap --update`. Mise remembers the profile selected with `--save-env`.
+
+### Roles and platforms
+
+`workstation` loads `dev-tools` and `ai-tools`. Add either `personal` or `work`, or omit both. Each module in `conf.d/` has a base `mise.toml` or files for specific roles and platforms.
+
+Mise automatically loads platform files independently of the selected roles. Native Arch-family Linux, Windows and macOS get desktop apps. Other Linux distributions get CLI tools. WSL loads Linux and Unix settings plus `mise.wsl.toml` overrides, including on Arch where desktop installation is disabled.
+
+On Windows, `personal` uses Bitwarden’s SSH agent. With `work`, bootstrap loads the local key into the Windows OpenSSH agent. If the service needs configuration, bootstrap sets it up when run as administrator or prints the commands to run manually.
+
+### WSL 2
+
+Enable systemd and Windows interoperability in the distribution. You can bootstrap WSL without installing these dotfiles on Windows. Set up one SSH agent on the host first.
+
+- For Windows OpenSSH, start the OpenSSH Authentication Agent service and load your key with `ssh-add` in PowerShell.
+- For [Bitwarden](https://bitwarden.com/help/ssh-agent/), disable the Windows OpenSSH Authentication Agent service, then enable the SSH agent in Bitwarden Desktop.
+
+Inside WSL, [wsl2-ssh-agent](https://github.com/mame/wsl2-ssh-agent) connects SSH and Git signing to the Windows agent. No private key is generated in WSL. Open a new shell after bootstrap and run `ssh-add -L` to check which public keys are available.
+
+With `auto`, bootstrap selects the only available agent key or asks you to choose among several. If no key is available, fix the agent and rerun `mise bootstrap`. The selection lives in `~/.config/git/config.signing`. A signing key in `config.local` takes precedence.
+
+The clipboard uses `win32yank.exe` if available and falls back to Windows PowerShell. Use `pbcopy` and `pbpaste` for the Windows clipboard in the shell, or the `+` and `*` registers in Neovim. Browser links from `gh` open on Windows.
 
 ### Tools
 
@@ -33,25 +59,11 @@ Tools are installed based on the roles you select and the operating system you a
 
 - `cli`: bat, fd, fzf, jq, ripgrep, zoxide; btop and eza on Linux
 - `shell`: starship; zsh on Linux and macOS
-- `ssh`: `~/.ssh/config`, using the Bitwarden SSH agent or a local key
-- `neovim`: neovim (LazyVim) and node
+- `ssh`: `~/.ssh/config`, using an SSH agent or a local key
+- `neovim`: Neovim (LazyVim) and Node.js LTS for plugins
 - `git`: git and lazygit, with `dev-tools`
 - `gh`: github-cli, with `dev-tools`
 - `worktrunk`: worktrunk, with `dev-tools`; creating a worktree also removes merged ones older than a day
 - `agents`: [herdr](https://herdr.dev/) and claude, with `ai-tools`
-- `desktop`: Spotify; on Linux, Flatpak with the Flathub remote, and Bitwarden desktop with `personal`
+- `desktop-apps`: Spotify on supported desktops, plus Flatpak and Flathub on Arch and Bitwarden Desktop on personal Arch and Windows machines
 - `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs, with `personal`
-
-### Roles
-
-Combine roles with `-E`. They do not name an operating system or distro, so the command stays the same when you switch distro. `conf.d/<module>/mise.<role>.toml` loads with its role, `conf.d/<module>/mise.toml` always loads, and platform files such as `conf.d/cli/mise.linux.toml` load automatically.
-
-- `workstation`: `dev-tools` and `ai-tools`, a set defined in `miserc.toml`
-- `desktop` or `headless`: with or without GUI apps
-- `personal` or `work`: optional
-
-| Machine          | Roles                           |
-| ---------------- | ------------------------------- |
-| Personal desktop | `workstation,desktop,personal`  |
-| Work Windows     | `workstation,desktop,work`      |
-| Work WSL         | `workstation,headless,work`     |

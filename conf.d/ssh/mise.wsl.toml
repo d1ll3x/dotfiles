@@ -1,0 +1,47 @@
+[tools]
+"github:mame/wsl2-ssh-agent" = "0.9.7"
+
+[vars]
+# An empty socket setting would trigger local key generation when Windows is offline.
+ssh_identity_agent = "~/.ssh/wsl2-ssh-agent.sock"
+
+# The bridge exits when Windows stops responding and needs a restart to recover.
+[bootstrap.services.wsl2-ssh-agent]
+description = "Windows SSH agent bridge"
+scope = "user"
+command = "~/.local/share/mise/shims/wsl2-ssh-agent --foreground --verbose --socket=%h/.ssh/wsl2-ssh-agent.sock"
+restart = "always"
+requires_tools = true
+
+[bootstrap.hooks.final]
+description = "Check the Windows SSH agent"
+run = '''
+export SSH_AUTH_SOCK={{ vars.ssh_identity_agent }}
+
+if ! command -v ssh-add >/dev/null; then
+  echo "WARNING: ssh-add not found: install the OpenSSH client of this distro" >&2
+  exit 0
+fi
+
+for _ in 1 2 3 4 5; do [ -S "$SSH_AUTH_SOCK" ] || sleep 1; done
+
+# ssh-add returns 1 for both an empty agent and an unreachable Windows host.
+if keys=$(timeout 15 ssh-add -L 2>/dev/null); then exit 0; fi
+
+if [ "$keys" = "The agent has no identities." ]; then
+  cat >&2 <<'EOF'
+WARNING: the Windows SSH agent has no keys: SSH and Git signing will not work.
+  OpenSSH: run ssh-add in PowerShell on Windows.
+  Bitwarden: unlock the desktop app and check that it holds an SSH key.
+EOF
+else
+  cat >&2 <<'EOF'
+WARNING: cannot reach the Windows SSH agent: SSH and Git signing will not work.
+  OpenSSH: in PowerShell as administrator, run
+    Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent
+  Bitwarden: disable that service, then enable the SSH agent in the desktop app.
+  In WSL: enable systemd in /etc/wsl.conf, and read the log of the bridge with
+    journalctl --user -u dev.mise.wsl2-ssh-agent
+EOF
+fi
+'''
