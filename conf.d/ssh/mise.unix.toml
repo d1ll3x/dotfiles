@@ -1,6 +1,6 @@
 # A local key for machines without an SSH agent in ssh_identity_agent.
 [bootstrap.hooks.pre-dotfiles]
-description = "Ensure local id_ed25519 SSH key exists"
+description = "Ensure ~/.ssh exists, with a local key if no agent is set"
 run = '''
 install -d -m 700 "$HOME/.ssh"
 

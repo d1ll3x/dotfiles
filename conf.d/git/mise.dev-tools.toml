@@ -14,6 +14,12 @@ mode = "template"
 create_if_missing = true
 remove_empty = true
 
+[dotfiles."~/.config/git/config.windows"]
+source = "config.windows.tmpl"
+mode = "template"
+remove_empty = true
+variants = [{ os = "windows" }]
+
 [dotfiles."~/.config/git/ignore"]
 source = "ignore"
 mode = "symlink"
@@ -24,4 +30,4 @@ lazygit = "0.66.3"
 [vars]
 git_user_name = { prompt = "Git user.name", default = "" }
 git_user_email = { prompt = "Git user.email", default = "" }
-git_signing_key = { prompt = "Git SSH signing key: public key, path, or auto for the local SSH key", default = "auto" }
+git_signing_key = { prompt = "Git SSH signing key: public key, path, or auto for the local SSH key (in WSL: the key in the Windows agent)", default = "auto" }

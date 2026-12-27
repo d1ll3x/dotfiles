@@ -59,6 +59,11 @@
 [gpg "ssh"]
   allowedSignersFile = ~/.config/git/allowed_signers
 
+# Written by mise where needed: Windows programs, and in WSL the signing key
+[include]
+  path = config.windows
+  path = config.signing
+
 # untracked file for personalized git settings
 [include]
   path = config.local
