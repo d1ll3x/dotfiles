@@ -1,5 +1,4 @@
 #!/bin/sh
-# Only send web links to Windows. Keep the URL out of PowerShell source.
 set -eu
 case ${1-} in
 http://* | https://*) ;;
@@ -19,7 +18,7 @@ if ! command -v powershell.exe >/dev/null 2>&1; then
   exit 1
 fi
 
+# Passing the URL as data prevents PowerShell from interpreting it as code.
 export WSL_OPEN_TARGET="$1" WSLENV="${WSLENV:+${WSLENV}:}WSL_OPEN_TARGET/w"
-# shellcheck disable=SC2016
 exec powershell.exe -NoLogo -NoProfile -NonInteractive -Command \
   'Start-Process -FilePath $env:WSL_OPEN_TARGET' </dev/null

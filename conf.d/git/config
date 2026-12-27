@@ -1,6 +1,3 @@
-# ~/.config/git/config
-# ref: https://blog.gitbutler.com/how-git-core-devs-configure-git#tldr
-
 [gpg]
   format = ssh
 [column]
@@ -46,7 +43,6 @@
 [worktree]
   guessRemote = true
 
-# url shortcuts: HTTPS by default, with the gh login below
 [url "https://github.com/"]
   insteadOf = "gh:"
 
@@ -59,11 +55,10 @@
 [gpg "ssh"]
   allowedSignersFile = ~/.config/git/allowed_signers
 
-# Written by mise where needed: Windows programs, and in WSL the signing key
 [include]
   path = config.windows
   path = config.signing
 
-# untracked file for personalized git settings
+# Local settings must take precedence over generated defaults.
 [include]
   path = config.local

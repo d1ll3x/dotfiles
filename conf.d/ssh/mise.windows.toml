@@ -1,10 +1,7 @@
-# Windows: Bitwarden's SSH agent on personal machines, elsewhere a local key as
-# in mise.unix.toml. Work machines load that key into the OpenSSH agent.
 [vars]
 ssh_identity_agent = "{% if mise_env is defined and 'personal' in mise_env %}//./pipe/openssh-ssh-agent{% endif %}"
 
-# mise runs this with cmd /c: keep it on one line and free of double quotes and
-# of the cmd operators | & < > ^ %.
+# mise uses cmd /c, so the rendered command must avoid newlines, double quotes and cmd metacharacters.
 [bootstrap.hooks.pre-dotfiles]
 description = "Set up the SSH key and agent"
 run_windows = """\

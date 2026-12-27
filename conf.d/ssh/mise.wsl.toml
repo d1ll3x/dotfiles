@@ -1,14 +1,11 @@
-# WSL: keys stay in the Windows SSH agent (OpenSSH or Bitwarden), reached
-# through wsl2-ssh-agent. A fixed ssh_identity_agent, so that no local key is
-# created even while the Windows agent is unavailable.
 [tools]
 "github:mame/wsl2-ssh-agent" = "0.9.7"
 
 [vars]
+# An empty socket setting would trigger local key generation when Windows is offline.
 ssh_identity_agent = "~/.ssh/wsl2-ssh-agent.sock"
 
-# Exits when Windows does not answer: always restart, so that it recovers.
-# mise does not render commands here: keep the socket equal to the var above.
+# The bridge exits when Windows stops responding and needs a restart to recover.
 [bootstrap.services.wsl2-ssh-agent]
 description = "Windows SSH agent bridge"
 scope = "user"
@@ -26,10 +23,9 @@ if ! command -v ssh-add >/dev/null; then
   exit 0
 fi
 
-# The bridge has only just started on a first run.
 for _ in 1 2 3 4 5; do [ -S "$SSH_AUTH_SOCK" ] || sleep 1; done
 
-# ssh-add also exits with 1 when the bridge runs but Windows does not answer.
+# ssh-add returns 1 for both an empty agent and an unreachable Windows host.
 if keys=$(timeout 15 ssh-add -L 2>/dev/null); then exit 0; fi
 
 if [ "$keys" = "The agent has no identities." ]; then

@@ -1,4 +1,3 @@
--- Share the shell's Windows clipboard providers and browser launcher.
 local bin = vim.fn.expand("~/.config/zsh/bin/")
 vim.g.clipboard = {
   name = "Windows clipboard",

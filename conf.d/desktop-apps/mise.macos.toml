@@ -1,3 +1,2 @@
-# Desktop apps on macOS.
 [bootstrap.packages]
 "brew-cask:spotify" = "latest"

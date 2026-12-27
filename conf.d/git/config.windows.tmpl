@@ -1,6 +1,5 @@
 {%- if mise_env is defined and ("work" in mise_env or "personal" in mise_env) -%}
-# The ssh programs bundled with Git for Windows cannot reach the Windows SSH
-# agent: use those of Windows itself.
+# Git for Windows bundles SSH clients that cannot reach the Windows agent.
 [core]
   sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
 [gpg "ssh"]

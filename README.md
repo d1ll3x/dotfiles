@@ -26,7 +26,7 @@ mise -E workstation,personal bootstrap --adopt d1ll3x/dotfiles --save-env --prom
 mise -E workstation,work bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars
 ```
 
-`--prompt-vars` asks for your Git name, email and SSH signing key. Choose `auto` for a local key or the Windows agent inside WSL. For native Bitwarden signing, paste the public key. Mise preserves `~/.config/git/config.local` across updates. Keep machine-specific settings there. If you ran without a terminal, rerun `mise bootstrap --prompt-vars` interactively.
+`--prompt-vars` asks for your Git name, email and SSH signing key. Choose `auto` for a local key or the Windows agent inside WSL. For native Bitwarden signing, paste the public key. Bootstrap replaces `~/.config/git/config` on each run. Keep machine-specific settings in `~/.config/git/config.local`, which mise creates only once. If you ran without a terminal, rerun `mise bootstrap --prompt-vars` interactively.
 
 Run `gh auth login` once per installation, including inside WSL. Git uses this login for GitHub HTTPS remotes and `gh:` addresses.
 
@@ -37,6 +37,8 @@ Update with `mise bootstrap --update`. Mise remembers the profile selected with 
 `workstation` loads `dev-tools` and `ai-tools`. Add either `personal` or `work`, or omit both. Each module in `conf.d/` has a base `mise.toml` or files for specific roles and platforms.
 
 Mise automatically loads platform files independently of the selected roles. Native Arch-family Linux, Windows and macOS get desktop apps. Other Linux distributions get CLI tools. WSL loads Linux and Unix settings plus `mise.wsl.toml` overrides, including on Arch where desktop installation is disabled.
+
+On Windows, `personal` uses Bitwarden’s SSH agent. With `work`, bootstrap loads the local key into the Windows OpenSSH agent. If the service needs configuration, bootstrap sets it up when run as administrator or prints the commands to run manually.
 
 ### WSL 2
 
@@ -58,7 +60,7 @@ Tools are installed based on the roles you select and the operating system you a
 - `cli`: bat, fd, fzf, jq, ripgrep, zoxide; btop and eza on Linux
 - `shell`: starship; zsh on Linux and macOS
 - `ssh`: `~/.ssh/config`, using an SSH agent or a local key
-- `neovim`: neovim (LazyVim) and node
+- `neovim`: Neovim (LazyVim) and Node.js LTS for plugins
 - `git`: git and lazygit, with `dev-tools`
 - `gh`: github-cli, with `dev-tools`
 - `worktrunk`: worktrunk, with `dev-tools`

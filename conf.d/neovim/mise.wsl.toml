@@ -1,4 +1,3 @@
-# WSL: bidirectional Windows host clipboard and browser link integration.
 [dotfiles."~/.config/nvim/plugin/wsl.lua"]
 source = "nvim/plugin/wsl.lua"
 mode = "symlink"

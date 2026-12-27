@@ -1,9 +1,7 @@
-# Git: git itself, its config and ignore rules, and lazygit.
 [bootstrap.packages]
 git = "latest"
 
-# A copy, so that git config --global cannot write into this repo. Such changes
-# last until the next bootstrap: put lasting ones in config.local.
+# A symlink would let git config --global modify this repository.
 [dotfiles."~/.config/git/config"]
 source = "config"
 mode = "copy"

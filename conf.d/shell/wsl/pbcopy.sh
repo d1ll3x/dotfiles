@@ -1,5 +1,4 @@
 #!/bin/sh
-# Copy UTF-8 input to the Windows clipboard.
 set -eu
 if command -v win32yank.exe >/dev/null 2>&1; then
   exec win32yank.exe -i --crlf

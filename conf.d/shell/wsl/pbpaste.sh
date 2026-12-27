@@ -1,5 +1,4 @@
 #!/bin/sh
-# Paste the Windows host clipboard to stdout from WSL.
 set -eu
 
 if command -v win32yank.exe >/dev/null 2>&1; then

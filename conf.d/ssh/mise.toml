@@ -1,5 +1,3 @@
-# SSH: ~/.ssh/config, authenticating with the agent in ssh_identity_agent
-# when a file sets it (mise.wsl.toml does), else with a local id_ed25519 key.
 [vars]
 ssh_identity_agent = ""
 ssh_identity_file = "{{ get_env(name='HOME', default=get_env(name='USERPROFILE', default='')) }}/.ssh/id_ed25519"
