@@ -13,4 +13,4 @@ exclude = [".zshenv"]
 
 [dotfiles."~/.zshenv"]
 source = "zsh/.zshenv"
-mode = "template"
+mode = "symlink"
