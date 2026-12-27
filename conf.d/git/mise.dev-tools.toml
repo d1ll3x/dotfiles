@@ -1,0 +1,14 @@
+# Git: git itself, its config and ignore rules, and lazygit.
+[bootstrap.packages]
+git = "latest"
+
+[dotfiles."~/.config/git/config"]
+source = "config"
+mode = "symlink"
+
+[dotfiles."~/.config/git/ignore"]
+source = "ignore"
+mode = "symlink"
+
+[tools]
+lazygit = "0.66.3"
