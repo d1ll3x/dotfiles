@@ -46,9 +46,11 @@
 [worktree]
   guessRemote = true
 
-# url shortcuts
-[url "git@github.com:"]
+# GitHub always goes over HTTPS with the gh login below, SSH remotes included
+[url "https://github.com/"]
   insteadOf = "gh:"
+  insteadOf = "git@github.com:"
+  insteadOf = "ssh://git@github.com/"
 
 [credential "https://github.com"]
   helper = 
