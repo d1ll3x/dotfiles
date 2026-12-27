@@ -46,8 +46,8 @@
 [worktree]
   guessRemote = true
 
-# url shortcuts
-[url "git@github.com:"]
+# url shortcuts: HTTPS by default, with the gh login below
+[url "https://github.com/"]
   insteadOf = "gh:"
 
 [credential "https://github.com"]
