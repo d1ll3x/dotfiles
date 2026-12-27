@@ -2,7 +2,7 @@
 # when a module sets it (desktop does), else with a local id_ed25519 key.
 [vars]
 ssh_identity_agent = ""
-ssh_identity_file = "{{ env.HOME }}/.ssh/id_ed25519"
+ssh_identity_file = "{{ get_env(name='HOME', default=get_env(name='USERPROFILE', default='')) }}/.ssh/id_ed25519"
 
 [dotfiles."~/.ssh/config"]
 source = "config"
