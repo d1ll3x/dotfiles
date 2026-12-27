@@ -4,16 +4,17 @@
 # Linux desktop prerequisites
 flatpak = { os = "linux" }
 
-# Bitwarden (its SSH agent serves ~/.ssh/config)
-"flatpak-user:com.bitwarden.desktop" = { os = "linux" }
+# Bitwarden, personal machines only (its SSH agent serves ~/.ssh/config)
+"flatpak-user:com.bitwarden.desktop" = { os = "linux", env = "personal" }
 
 # Spotify
 "flatpak-user:com.spotify.Client" = { os = "linux" }
 "brew-cask:spotify" = { os = "macos" }
 "winget:Spotify.Spotify" = { os = "windows" }
 
+# Same condition as the Bitwarden package: vars have no os or env selector.
 [vars]
-ssh_identity_agent = "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
+ssh_identity_agent = "{% if os() == 'linux' and 'personal' in mise_env %}~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock{% endif %}"
 
 [bootstrap.hooks.pre-packages]
 description = "Configure Flatpak and Flathub"
