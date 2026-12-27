@@ -6,6 +6,8 @@ My personal opinionated dotfiles collection. deployed and managed by [Mise](http
 
 This project only requires **mise** to be installed: `curl -fsSL https://mise.run | sh`
 
+On Windows, also add `%LOCALAPPDATA%\mise\shims` to your `PATH`, so that Git can start `nvim` and `gh`.
+
 ## Bootstrap
 
 Bootstrapping my dotfiles is really easy.
@@ -18,7 +20,7 @@ Run the following command to bootstrap:
 For example, on a personal desktop:
 `mise -E workstation,desktop,personal bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars`
 
-`--prompt-vars` asks once for your Git name, email and signing key (`auto` uses the local SSH key; with the Bitwarden agent, paste your public key), and writes them to `~/.config/git/config.local`. That file is yours to edit: mise never overwrites it. Without a terminal it is skipped; rerun `mise bootstrap --prompt-vars` later.
+`--prompt-vars` asks once for your Git name, email and signing key (`auto` uses the local SSH key; with the Bitwarden agent, paste your public key), and writes them to `~/.config/git/config.local`. That file is yours to edit: mise never overwrites it. Keep machine settings there, because `~/.config/git/config` is replaced on every bootstrap. Without a terminal it is skipped; rerun `mise bootstrap --prompt-vars` later.
 
 Run this command to update:
 `mise bootstrap --update`
