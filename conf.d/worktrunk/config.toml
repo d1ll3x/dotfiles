@@ -2,6 +2,13 @@
 # Bare layout: put worktrees next to main/, not as .bare.<branch>.
 worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
 
+# Clean up merged worktrees and branches whenever a new worktree is created.
+# Fetch first: prune only sees merges that are in origin's default branch here.
+# The age limit protects new worktrees, which count as merged until they have
+# a commit or uncommitted changes.
+[post-start]
+prune = "git fetch -q --prune origin && wt step prune --min-age=1h"
+
 [projects."gh:d1ll3x/*"]
 # Trust new worktree's mise config, so the lint tools and hk's git hooks work in it.
 pre-start = "mise trust {{ worktree_path }}"
