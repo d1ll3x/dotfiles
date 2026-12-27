@@ -1,0 +1,9 @@
+# Worktrunk and its configuration.
+[dotfiles."~/.config/worktrunk/"]
+source = "."
+mode = "symlink-each"
+manifest = "git"
+exclude = ["mise*.toml"]
+
+[tools]
+worktrunk = "0.83.0"

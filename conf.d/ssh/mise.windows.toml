@@ -1,0 +1,14 @@
+# A local key on Windows, as mise.unix.toml does elsewhere. mise runs this with
+# cmd /c: keep it on one line and free of double quotes.
+[bootstrap.hooks.pre-dotfiles]
+description = "Ensure local id_ed25519 SSH key exists"
+run_windows = """\
+powershell -NoProfile -Command \
+$key = '{{ vars.ssh_identity_file | replace(from="'", to="''") }}'; \
+if (Test-Path $key) { exit 0 }; \
+if (Test-Path ($key + '.pub')) { Write-Output 'Public key exists without its private key'; exit 1 }; \
+if ([Console]::IsInputRedirected) { Write-Output 'No terminal for a passphrase: rerun mise bootstrap in a terminal'; exit 0 }; \
+$null = New-Item -ItemType Directory -Force (Split-Path $key); \
+ssh-keygen -t ed25519 -f $key; \
+exit $LASTEXITCODE\
+"""

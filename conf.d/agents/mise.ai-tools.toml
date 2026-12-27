@@ -1,5 +1,6 @@
-# Herdr: terminal multiplexer for coding agents.
+# Coding agents: Claude Code, and Herdr, a terminal multiplexer for agents.
 [tools]
+claude = "2.1.334"
 herdr = "0.9.5"
 
 [dotfiles."~/.config/herdr/"]

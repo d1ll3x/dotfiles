@@ -1,0 +1,20 @@
+{%- set name = vars.git_user_name | trim -%}
+{%- set email = vars.git_user_email | trim -%}
+{%- set key = vars.git_signing_key | trim -%}
+{%- set local_key = vars.ssh_identity_file ~ ".pub" -%}
+{%- if key == "auto" -%}
+  {%- set key = "" -%}
+  {%- if not vars.ssh_identity_agent and local_key is file -%}
+    {%- set key = local_key -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if name and email -%}
+# Git identity for this machine. mise creates this file once and never changes
+# it: edit freely, for example to add [includeIf] blocks.
+[user]
+  name = "{{ name | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
+  email = "{{ email | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
+{%- if key %}
+  signingkey = "{{ key | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
+{%- endif %}
+{% endif -%}

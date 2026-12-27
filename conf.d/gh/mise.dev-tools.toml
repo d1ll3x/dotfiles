@@ -1,0 +1,9 @@
+# GitHub CLI and its configuration.
+[dotfiles."~/.config/gh/"]
+source = "."
+mode = "symlink-each"
+manifest = "git"
+exclude = ["mise*.toml"]
+
+[tools]
+github-cli = "2.106.0"

@@ -10,10 +10,13 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 
 # Editor
-{% if mise_env is defined and "neovim" in mise_env %}
 export EDITOR="nvim"
 export VISUAL="nvim"
-{% endif %}
+
+{% if vars.ssh_identity_agent -%}
+# SSH agent: ssh finds it through ~/.ssh/config, but git signing needs this.
+export SSH_AUTH_SOCK={{ vars.ssh_identity_agent }}
+{%- endif %}
 
 # PATH
 # Ensure path arrays do not contain duplicates.

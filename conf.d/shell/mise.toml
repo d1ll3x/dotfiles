@@ -1,0 +1,6 @@
+[dotfiles."~/.config/starship.toml"]
+source = "starship.toml"
+mode = "symlink"
+
+[tools]
+starship = "1.27.0"

@@ -3,13 +3,12 @@
 # Global defaults
 Host *
   # Authentication
-{% if mise_env is defined and "bitwarden" in mise_env %}
-{% if "flatpak" in mise_env %}
-  IdentityAgent ~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock
-{% else %}
-  IdentityAgent ~/.bitwarden-ssh-agent.sock
-{% endif %}
+{% if vars.ssh_identity_agent %}
+  IdentityAgent {{ vars.ssh_identity_agent }}
   IdentitiesOnly no
+{% elif vars.ssh_identity_file %}
+  IdentityFile "{{ vars.ssh_identity_file }}"
+  IdentitiesOnly yes
 {% endif %}
   PreferredAuthentications publickey,password
   GSSAPIAuthentication no

@@ -1,7 +1,8 @@
 env_conf_d = true
 auto_env = true
 
-# Profiles: one distro per Linux install, plus feature modules.
-# Platform files (mise.linux.toml, ...) load automatically through auto_env.
+# Roles, combined with -E: workstation, then desktop or headless, then
+# optionally personal or work. Platform files (mise.linux.toml, ...) load
+# automatically through auto_env.
 [env_sets]
-personal-arch = ["arch", "zsh", "flatpak", "git", "neovim", "bitwarden", "herdr", "claude"]
+workstation = ["dev-tools", "ai-tools"]

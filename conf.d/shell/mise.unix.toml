@@ -1,0 +1,22 @@
+# Minimal zsh setup using Antidote to manage plugins
+[bootstrap.packages]
+zsh = "latest"
+
+[bootstrap.user]
+login_shell = "zsh"
+
+[dotfiles."~/.config/zsh/"]
+source = "zsh/"
+mode = "symlink-each"
+manifest = "git"
+exclude = [".zshenv"]
+
+# zsh reads one of these: the second when something, such as /etc/zsh/zshenv,
+# has already set ZDOTDIR.
+[dotfiles."~/.zshenv"]
+source = "zsh/.zshenv"
+mode = "template"
+
+[dotfiles."~/.config/zsh/.zshenv"]
+source = "zsh/.zshenv"
+mode = "template"

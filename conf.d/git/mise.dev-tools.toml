@@ -1,0 +1,27 @@
+# Git: git itself, its config and ignore rules, and lazygit.
+[bootstrap.packages]
+git = "latest"
+
+# A copy, so that git config --global cannot write into this repo. Such changes
+# last until the next bootstrap: put lasting ones in config.local.
+[dotfiles."~/.config/git/config"]
+source = "config"
+mode = "copy"
+
+[dotfiles."~/.config/git/config.local"]
+source = "config.local.tmpl"
+mode = "template"
+create_if_missing = true
+remove_empty = true
+
+[dotfiles."~/.config/git/ignore"]
+source = "ignore"
+mode = "symlink"
+
+[tools]
+lazygit = "0.66.3"
+
+[vars]
+git_user_name = { prompt = "Git user.name", default = "" }
+git_user_email = { prompt = "Git user.email", default = "" }
+git_signing_key = { prompt = "Git SSH signing key: public key, path, or auto for the local SSH key", default = "auto" }
