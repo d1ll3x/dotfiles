@@ -13,7 +13,12 @@ Bootstrapping my dotfiles is really easy.
 > ⚠️ Bootstrapping my dotfiles will replace any present global mise config! Make sure you read and understand my dotfiles before running anything.
 
 Run the following command to bootstrap:
-`mise -E <roles> bootstrap --adopt d1ll3x/dotfiles --save-env`, for example `mise -E workstation,desktop,personal bootstrap --adopt d1ll3x/dotfiles --save-env`
+`mise -E <roles> bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars`
+
+For example, on a personal desktop:
+`mise -E workstation,desktop,personal bootstrap --adopt d1ll3x/dotfiles --save-env --prompt-vars`
+
+`--prompt-vars` asks once for your Git name, email and signing key (`auto` uses the local SSH key; with the Bitwarden agent, paste your public key), and writes them to `~/.config/git/config.local`. That file is yours to edit: mise never overwrites it. Without a terminal it is skipped; rerun `mise bootstrap --prompt-vars` later.
 
 Run this command to update:
 `mise bootstrap --update`
