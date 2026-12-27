@@ -22,7 +22,7 @@ For example, on a personal desktop:
 
 `--prompt-vars` asks once for your Git name, email and signing key (`auto` uses the local SSH key; with the Bitwarden agent, paste your public key), and writes them to `~/.config/git/config.local`. That file is yours to edit: mise never overwrites it. Keep machine settings there, because `~/.config/git/config` is replaced on every bootstrap. Without a terminal it is skipped; rerun `mise bootstrap --prompt-vars` later.
 
-Then run `gh auth login` once: Git uses that login for GitHub over HTTPS. SSH is only used for other hosts and for signing commits.
+Then run `gh auth login` once: Git uses that login for GitHub over HTTPS. SSH only signs commits.
 
 Run this command to update:
 `mise bootstrap --update`
