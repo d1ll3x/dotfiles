@@ -7,3 +7,4 @@ node = "26.13.1"  # LTS
 source = "nvim/"
 mode = "symlink-each"
 manifest = "git"
+exclude = ["plugin/wsl.lua"]

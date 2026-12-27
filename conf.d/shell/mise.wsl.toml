@@ -1,0 +1,36 @@
+# WSL: bidirectional Windows clipboard (pbcopy/pbpaste) and Windows host browser
+# for links (including gh).
+[env]
+BROWSER = "{{ get_env(name='HOME', default='') }}/.config/zsh/bin/wsl-open"
+GH_BROWSER = "{{ get_env(name='HOME', default='') }}/.config/zsh/bin/wsl-open"
+_.path = ["~/.config/zsh/bin"]
+
+[dotfiles."~/.config/zsh/conf.d/wsl.zsh"]
+source = "wsl/wsl.zsh"
+mode = "symlink"
+
+[dotfiles."~/.config/zsh/bin/wsl-open"]
+source = "wsl/wsl-open.sh"
+mode = "symlink"
+
+[dotfiles."~/.config/zsh/bin/pbcopy"]
+source = "wsl/pbcopy.sh"
+mode = "symlink"
+
+[dotfiles."~/.config/zsh/bin/pbpaste"]
+source = "wsl/pbpaste.sh"
+mode = "symlink"
+
+[bootstrap.hooks.final]
+description = "Check WSL Windows host dependencies"
+run = '''
+PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
+if ! command -v powershell.exe >/dev/null 2>&1; then
+  if ! command -v win32yank.exe >/dev/null 2>&1; then
+    echo "WARNING: for clipboard access enable Windows interoperability or install win32yank.exe" >&2
+  fi
+  if ! command -v wslview >/dev/null 2>&1; then
+    echo "WARNING: for browser links enable Windows interoperability or install wslview" >&2
+  fi
+fi
+'''
