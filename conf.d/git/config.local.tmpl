@@ -1,0 +1,30 @@
+{%- set name = vars.git_user_name | default(value="") | trim -%}
+{%- set email = vars.git_user_email | default(value="") | trim -%}
+{%- set explicit_signing_key = vars.git_signing_key | default(value="") | trim -%}
+{%- set signing_key = explicit_signing_key -%}
+{%- set home_dir = get_env(name="HOME", default=get_env(name="USERPROFILE", default="")) -%}
+{%- if signing_key == "" and vars.ssh_identity_agent is not defined and vars.ssh_identity_file is defined and vars.ssh_identity_file != "" -%}
+  {%- set candidate_pub = vars.ssh_identity_file ~ ".pub" -%}
+  {%- set without_tilde = candidate_pub | trim_start_matches(pat="~/") -%}
+  {%- if home_dir != "" and without_tilde != candidate_pub -%}
+    {%- set candidate_check = home_dir ~ "/" ~ without_tilde -%}
+  {%- else -%}
+    {%- set candidate_check = candidate_pub -%}
+  {%- endif -%}
+  {%- if candidate_check is file -%}
+    {%- set signing_key = candidate_pub -%}
+  {%- endif -%}
+{%- endif -%}
+{%- if name != "" or email != "" or explicit_signing_key != "" -%}
+# Machine-local git identity (created once by mise; edit freely, e.g. add [includeIf] blocks).
+[user]
+{%- if name != "" %}
+  name = {{ name }}
+{%- endif %}
+{%- if email != "" %}
+  email = {{ email }}
+{%- endif %}
+{%- if signing_key != "" %}
+  signingkey = {{ signing_key }}
+{%- endif %}
+{% endif -%}
