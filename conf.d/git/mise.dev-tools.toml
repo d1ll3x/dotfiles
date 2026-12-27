@@ -2,9 +2,11 @@
 [bootstrap.packages]
 git = "latest"
 
+# A copy, so that git config --global cannot write into this repo. Such changes
+# last until the next bootstrap: put lasting ones in config.local.
 [dotfiles."~/.config/git/config"]
 source = "config"
-mode = "symlink"
+mode = "copy"
 
 [dotfiles."~/.config/git/config.local"]
 source = "config.local.tmpl"

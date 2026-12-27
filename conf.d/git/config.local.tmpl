@@ -8,16 +8,12 @@
     {%- set key = local_key -%}
   {%- endif -%}
 {%- endif -%}
-{%- if name or email -%}
+{%- if name and email -%}
 # Git identity for this machine. mise creates this file once and never changes
 # it: edit freely, for example to add [includeIf] blocks.
 [user]
-{%- if name %}
   name = "{{ name | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
-{%- endif %}
-{%- if email %}
   email = "{{ email | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
-{%- endif %}
 {%- if key %}
   signingkey = "{{ key | replace(from='\\', to='\\\\') | replace(from='"', to='\\"') }}"
 {%- endif %}
