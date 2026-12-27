@@ -13,26 +13,36 @@ Bootstrapping my dotfiles is really easy.
 > ⚠️ Bootstrapping my dotfiles will replace any present global mise config! Make sure you read and understand my dotfiles before running anything.
 
 Run the following command to bootstrap:
-`mise -E <profile> bootstrap --adopt d1ll3x/dotfiles --save-env`
+`mise -E <roles> bootstrap --adopt d1ll3x/dotfiles --save-env`, for example `mise -E workstation,desktop,personal bootstrap --adopt d1ll3x/dotfiles --save-env`
 
 Run this command to update:
 `mise bootstrap --update`
 
 ### Tools
 
-Tools are installed based on the profile you select and the operating system you are running. Each module in `conf.d/` owns its tools and config:
+Tools are installed based on the roles you select and the operating system you are running. Each module in `conf.d/` owns its tools and config:
 
 - `cli`: bat, fd, fzf, jq, ripgrep, zoxide; btop and eza on Linux
-- `shell`: starship; zsh with the `zsh` environment
+- `shell`: starship; zsh on Linux and macOS
 - `ssh`: `~/.ssh/config`, using the Bitwarden SSH agent or a local key
-- `git`: git, github-cli, lazygit, worktrunk
 - `neovim`: neovim (LazyVim) and node
-- `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs
-- `desktop`: Bitwarden desktop (Linux) and Spotify; on Linux, Flatpak with the Flathub remote
-- `agents`: [herdr](https://herdr.dev/) and claude
+- `git`: git and lazygit, with `dev-tools`
+- `gh`: github-cli, with `dev-tools`
+- `worktrunk`: worktrunk, with `dev-tools`
+- `agents`: [herdr](https://herdr.dev/) and claude, with `ai-tools`
+- `desktop`: Spotify; on Linux, Flatpak with the Flathub remote, and Bitwarden desktop with `personal`
+- `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs, with `personal`
 
-### Profiles
+### Roles
 
-Profiles are env_sets defined in `miserc.toml`. Each set lists the environments it activates. An environment loads the matching `conf.d/<module>/mise.<env>.toml` files. Platform files such as `conf.d/cli/mise.linux.toml` load automatically.
+Combine roles with `-E`. They do not name an operating system or distro, so the command stays the same when you switch distro. `conf.d/<module>/mise.<role>.toml` loads with its role, `conf.d/<module>/mise.toml` always loads, and platform files such as `conf.d/cli/mise.linux.toml` load automatically.
 
-- personal-arch: Arch Linux with zsh, desktop apps, git, neovim, Bitwarden, herdr and claude
+- `workstation`: `dev-tools` and `ai-tools`, a set defined in `miserc.toml`
+- `desktop` or `headless`: with or without GUI apps
+- `personal` or `work`: optional
+
+| Machine          | Roles                           |
+| ---------------- | ------------------------------- |
+| Personal desktop | `workstation,desktop,personal`  |
+| Work Windows     | `workstation,desktop,work`      |
+| Work WSL         | `workstation,headless,work`     |
