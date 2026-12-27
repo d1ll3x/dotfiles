@@ -37,7 +37,7 @@ Tools are installed based on the roles you select and the operating system you a
 - `neovim`: neovim (LazyVim) and node
 - `git`: git and lazygit, with `dev-tools`
 - `gh`: github-cli, with `dev-tools`
-- `worktrunk`: worktrunk, with `dev-tools`; creating a worktree also removes merged ones older than an hour
+- `worktrunk`: worktrunk, with `dev-tools`; creating a worktree also removes merged ones older than a day
 - `agents`: [herdr](https://herdr.dev/) and claude, with `ai-tools`
 - `desktop`: Spotify; on Linux, Flatpak with the Flathub remote, and Bitwarden desktop with `personal`
 - `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs, with `personal`

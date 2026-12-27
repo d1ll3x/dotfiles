@@ -4,10 +4,23 @@ worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
 
 # Clean up merged worktrees and branches whenever a new worktree is created.
 # Fetch first: prune only sees merges that are in origin's default branch here.
-# The age limit protects new worktrees, which count as merged until they have
-# a commit or uncommitted changes.
+# The age counts from creation. It protects worktrees that are only read, which
+# look merged; run git worktree lock on one that stays in use for longer.
 [post-start]
-prune = "git fetch -q --prune origin && wt step prune --min-age=1h"
+prune = "GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 fetch -q origin && wt step prune --min-age=1d"
+
+# Keep what git status does not show: a paused rebase, merge or bisect, and
+# ignored .env files. To remove such a worktree anyway: wt remove --no-hooks.
+[pre-remove]
+guard = '''
+d=$(git rev-parse --absolute-git-dir) || exit 1
+for state in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG; do
+  [ ! -e "$d/$state" ] || { echo "kept: unfinished $state" >&2; exit 1; }
+done
+if git ls-files -oi --exclude-standard --directory | grep -qE '(^|/)\.env[^/]*$'; then
+  echo "kept: ignored .env file" >&2; exit 1
+fi
+'''
 
 [projects."gh:d1ll3x/*"]
 # Trust new worktree's mise config, so the lint tools and hk's git hooks work in it.
