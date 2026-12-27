@@ -7,7 +7,7 @@ Host *
   IdentityAgent {{ vars.ssh_identity_agent }}
   IdentitiesOnly no
 {% elif vars.ssh_identity_file %}
-  IdentityFile {{ vars.ssh_identity_file }}
+  IdentityFile "{{ vars.ssh_identity_file }}"
   IdentitiesOnly yes
 {% endif %}
   PreferredAuthentications publickey,password
