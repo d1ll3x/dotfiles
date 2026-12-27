@@ -22,4 +22,4 @@ lazygit = "0.66.3"
 [vars]
 git_user_name = { prompt = "Git user.name", default = "" }
 git_user_email = { prompt = "Git user.email", default = "" }
-git_signing_key = { prompt = "Git SSH signing key (public key or path; blank uses local SSH key or skips)", default = "" }
+git_signing_key = { prompt = "Git SSH signing key: public key, path, or auto for the local SSH key", default = "auto" }
