@@ -13,6 +13,11 @@ export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 export EDITOR="nvim"
 export VISUAL="nvim"
 
+{% if vars.ssh_identity_agent -%}
+# SSH agent: ssh finds it through ~/.ssh/config, but git signing needs this.
+export SSH_AUTH_SOCK={{ vars.ssh_identity_agent }}
+{%- endif %}
+
 # PATH
 # Ensure path arrays do not contain duplicates.
 typeset -gU path fpath

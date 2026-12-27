@@ -11,6 +11,12 @@ mode = "symlink-each"
 manifest = "git"
 exclude = [".zshenv"]
 
+# zsh reads one of these: the second when something, such as /etc/zsh/zshenv,
+# has already set ZDOTDIR.
 [dotfiles."~/.zshenv"]
 source = "zsh/.zshenv"
-mode = "symlink"
+mode = "template"
+
+[dotfiles."~/.config/zsh/.zshenv"]
+source = "zsh/.zshenv"
+mode = "template"
