@@ -60,7 +60,7 @@ Tools are installed based on the roles you select and the operating system you a
 - `cli`: bat, fd, fzf, jq, ripgrep, zoxide; btop and eza on Linux
 - `shell`: starship; zsh on Linux and macOS
 - `ssh`: `~/.ssh/config`, using an SSH agent or a local key
-- `neovim`: Neovim (LazyVim) and Node.js LTS for plugins
+- `neovim`: Neovim (LazyVim) and Node.js LTS for plugins; after an update changes `lazy-lock.json`, run `:Lazy restore` to install the new pins
 - `git`: git and lazygit, with `dev-tools`
 - `gh`: github-cli, with `dev-tools`
 - `worktrunk`: worktrunk, with `dev-tools`; creating a worktree also removes merged ones older than a day

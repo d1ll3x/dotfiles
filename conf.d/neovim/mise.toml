@@ -6,4 +6,9 @@ node = "26.13.1"
 source = "nvim/"
 mode = "symlink-each"
 manifest = "git"
-exclude = ["plugin/wsl.lua"]
+exclude = ["lazy-lock.json", "plugin/wsl.lua"]
+
+# A symlink would let :Lazy update modify this repository and block mise bootstrap --update.
+[dotfiles."~/.config/nvim/lazy-lock.json"]
+source = "nvim/lazy-lock.json"
+mode = "copy"
