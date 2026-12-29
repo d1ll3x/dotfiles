@@ -25,7 +25,7 @@ param(
     $minimum = @{ git = '2.34.0'; mise = '2026.12.16' } # Git 2.34 signs with SSH keys
     $repository = if ($env:DOTFILES_REPO) { $env:DOTFILES_REPO } else { 'https://github.com/d1ll3x/dotfiles.git' }
     $windows = $env:OS -eq 'Windows_NT'
-    $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+    $userHome = if ($env:MISE_TILDE_HOME) { $env:MISE_TILDE_HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
     $configHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $userHome '.config' }
     $config = if ($env:MISE_CONFIG_DIR) { $env:MISE_CONFIG_DIR } else { Join-Path $configHome 'mise' }
     $dataHome = @($env:XDG_DATA_HOME, $env:LOCALAPPDATA, (Join-Path $userHome 'AppData\Local') | Where-Object { $_ })[0]

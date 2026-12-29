@@ -33,7 +33,7 @@ class Machine(unittest.TestCase):
                     if k in os.environ}
         self.env.update(
             PATH=str(stubs) + os.pathsep + os.environ["PATH"],
-            HOME=str(self.home), USERPROFILE=str(self.home), TEMP=str(root), TMP=str(root),
+            HOME=str(self.home), USERPROFILE=str(self.home), MISE_TILDE_HOME=str(self.home), TEMP=str(root), TMP=str(root),
             TMPDIR=str(root), APPDATA=str(self.home / "roaming"), LOCALAPPDATA=str(self.home / "local"),
             XDG_CONFIG_HOME=str(self.home / ".config"), XDG_CACHE_HOME=str(self.home / ".cache"),
             XDG_STATE_HOME=str(self.home / ".local/state"), XDG_DATA_HOME=str(self.home / ".local/share"),

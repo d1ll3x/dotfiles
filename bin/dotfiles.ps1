@@ -20,8 +20,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repository = if ($env:DOTFILES_REPO) { $env:DOTFILES_REPO } else { 'https://github.com/d1ll3x/dotfiles.git' }
-# mise uses the profile directory on Windows, even if HOME points elsewhere.
-$userHome = [IO.Path]::GetFullPath($(if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME })).TrimEnd('/', '\')
+# mise uses MISE_TILDE_HOME or the profile directory on Windows, even if HOME points elsewhere.
+$userHome = [IO.Path]::GetFullPath($(if ($env:MISE_TILDE_HOME) { $env:MISE_TILDE_HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME })).TrimEnd('/', '\')
 $configHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $userHome '.config' }
 $config = [IO.Path]::GetFullPath($(if ($env:MISE_CONFIG_DIR) { $env:MISE_CONFIG_DIR } else { Join-Path $configHome 'mise' }))
 $windows = $env:OS -eq 'Windows_NT'

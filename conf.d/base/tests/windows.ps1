@@ -873,7 +873,7 @@ try {
         $config = Join-Path $testHome '.config/mise'
         $release = Join-Path $testHome 'release'
         $null = New-Item -ItemType Directory $testHome
-        $env:HOME = $env:USERPROFILE = $testHome
+        $env:HOME = $env:USERPROFILE = $env:MISE_TILDE_HOME = $testHome
         $env:APPDATA = $env:LOCALAPPDATA = Join-Path $testHome 'AppData'
         $env:MISE_CONFIG_DIR = $config
         $env:MISE_DATA_DIR = Join-Path $testHome 'AppData/mise'
