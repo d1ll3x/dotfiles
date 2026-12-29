@@ -1,7 +1,3 @@
-[vars]
-desktop_apps_enabled = "false"
-
 [bootstrap.packages]
-flatpak = { skip = true }
-"flatpak-user:com.bitwarden.desktop" = { skip = true }
-"flatpak-user:com.spotify.Client" = { skip = true }
+"pacman:bitwarden" = { skip = true }
+"pacman:spotify-launcher" = { skip = true }
