@@ -838,7 +838,10 @@ run_windows = "exit 7"
         New-Machine
         # Unlike the other tests, offer an answer that a hook could read.
         $script = Join-Path $repository 'bin/dotfiles.ps1'
-        $output = 'answer' | & $shell -NoProfile -ExecutionPolicy Bypass -File $script apply -Yes 2>&1
+        $output = & {
+            $ErrorActionPreference = 'Continue'
+            'answer' | & $shell -NoProfile -ExecutionPolicy Bypass -File $script apply -Yes 2>&1
+        }
         if ($LASTEXITCODE -ne 0) { throw "$output" }
         Assert-Equal 'none none' ((Get-Text input).Trim() -replace '\s+', ' ')
         if ($windows) { return }
