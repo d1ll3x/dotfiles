@@ -9,8 +9,6 @@ on:
       - "mise.lock"
       - "mise.*.lock"
       - "mise*.toml"
-      - "miserc.toml"
-      - "config.toml"
       - ".config/mise.toml"
       - ".config/mise.lock"
       - ".github/workflows/bootstrap.yml"

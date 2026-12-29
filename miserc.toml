@@ -1,2 +1,0 @@
-# Keep platform discovery active until the first migration to miserc.local.toml.
-auto_env = true
