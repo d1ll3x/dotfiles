@@ -65,5 +65,5 @@ Tools are installed based on the roles you select and the operating system you a
 - `gh`: github-cli, with `dev-tools`
 - `worktrunk`: worktrunk, with `dev-tools`; creating a worktree also removes merged ones older than a day
 - `agents`: [herdr](https://herdr.dev/) and claude, with `ai-tools`
-- `desktop-apps`: Spotify on supported desktops, plus Flatpak and Flathub on Arch and Bitwarden Desktop on personal Arch and Windows machines
+- `desktop-apps`: Spotify on supported desktops, and Bitwarden Desktop on personal Arch and Windows machines
 - `bitwarden`: bitwarden and bitwarden-secrets-manager CLIs, with `personal`
