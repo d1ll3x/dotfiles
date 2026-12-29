@@ -201,7 +201,7 @@ release_v2() {
 
 # Every file and link that belongs to the user or to the checkout.
 snapshot() {
-  (cd "$home" && find . \( -path ./bin -o -path ./host-calls -o -path ./.local/state -o -path ./.local/share -o -path ./.cache -o -path ./tmp \
+  (cd "$home" && find . \( -path ./bin -o -path ./host-calls -o -path ./.local/state -o -path ./.local/share -o -path ./.cache -o -path ./Library/Caches -o -path ./tmp \
     -o -name .git -o -name output -o -name status -o -name applied -o -name tty.sh \) -prune \
     -o \( -type f -o -type l \) -print | sort | while IFS= read -r path; do
       printf '%s %s %s\n' "$path" "$(readlink "$path" || true)" "$(git hash-object "$path")"

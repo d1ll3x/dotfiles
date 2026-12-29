@@ -156,6 +156,7 @@ $tests = [ordered]@{
         Assert-Equal 'miserc.local.toml' ((Get-ChildItem -Force $config).Name) 'files'
     }
     'custom config locations are used'             = {
+        Remove-Item env:MISE_CONFIG_DIR -ErrorAction Ignore
         $env:XDG_CONFIG_HOME = Join-Path $testHome 'xdg dir'
         $null = Invoke-Purpose save work
         Assert-Equal 'work' (Invoke-Purpose read)
@@ -204,7 +205,11 @@ try {
         $null = New-Item -ItemType Directory $testHome
         $env:HOME = $env:USERPROFILE = $testHome
         $env:APPDATA = $env:LOCALAPPDATA = Join-Path $testHome 'AppData'
-        Remove-Item env:XDG_CONFIG_HOME, env:MISE_CONFIG_DIR -ErrorAction Ignore
+        $env:MISE_CONFIG_DIR = $config
+        $env:MISE_DATA_DIR = Join-Path $testHome 'AppData/mise'
+        $env:MISE_STATE_DIR = Join-Path $testHome '.cache/mise-state'
+        $env:MISE_CACHE_DIR = Join-Path $testHome '.cache/mise'
+        Remove-Item env:XDG_CONFIG_HOME -ErrorAction Ignore
         Push-Location $testHome
         try {
             & $tests[$test]

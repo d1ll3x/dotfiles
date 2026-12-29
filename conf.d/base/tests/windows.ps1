@@ -724,7 +724,7 @@ run_windows = "exit 7"
         $script = Join-Path $repository 'bin/dotfiles.ps1'
         Invoke-Native $shell -NoProfile -Command "function mise { throw 'wrapper used' }; & '$script' status *> `$null; `"`$env:MISE_ENV/`$env:MISE_AUTO_ENV/`$env:MISE_CONFIG_DIR/`$(`$PWD.Path -eq '$testHome')/`$LASTEXITCODE`""
         Remove-Item env:MISE_ENV
-        Assert-Equal 'work///True/0' $text
+        Assert-Equal "work//$config/True/0" $text
     }
     'install gets missing Git and mise' = {
         if ($windows) { Write-Output '     not on Windows: a stub cannot replace git.exe'; return }
@@ -875,6 +875,10 @@ try {
         $null = New-Item -ItemType Directory $testHome
         $env:HOME = $env:USERPROFILE = $testHome
         $env:APPDATA = $env:LOCALAPPDATA = Join-Path $testHome 'AppData'
+        $env:MISE_CONFIG_DIR = $config
+        $env:MISE_DATA_DIR = Join-Path $testHome 'AppData/mise'
+        $env:MISE_STATE_DIR = Join-Path $testHome '.cache/mise-state'
+        $env:MISE_CACHE_DIR = Join-Path $testHome '.cache/mise'
         $env:GIT_CONFIG_GLOBAL = Join-Path $testHome 'gitconfig'
         $env:DOTFILES_REPO = $release
         $env:DOTFILES_ENVIRONMENT_KEY = 'HKCU:\Software\dotfiles-test'
