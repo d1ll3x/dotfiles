@@ -172,7 +172,7 @@ $tests = [ordered]@{
             Invoke-Bootstrap 'personal' bootstrap --update --yes
             Assert-Migrated
             $cli = if ($windows) { 'dotfiles.ps1' } else { 'dotfiles' }
-            Assert-Equal "# $release" (Get-Content (Join-Path $testHome ".local/bin/$cli"))[-1]
+            Assert-Equal "# $release" @(Get-Content (Join-Path $testHome ".local/bin/$cli"))[-1]
         }
         Invoke-Bootstrap 'personal' bootstrap --yes
         Assert-Migrated
