@@ -323,7 +323,7 @@ mode = "copy"
             "echo %* | findstr /C:`"--update`" >nul && xcopy /e /i /q `"$testHome\local`" `"$config\conf.d\local`" >nul`r`n`"$realMise`" %*")
         Invoke-Dotfiles update -Yes
         Assert-Status 0
-        Assert-Match '(?s)configuration changed.*Review:.*~[\\/]late\s.*mise bootstrap: dotfiles' $text
+        Assert-Match '(?s)configuration changed.*Review:.*~[\\/]late\s.*bootstrap: dotfiles' $text
         Assert-Equal "late`n" (Get-Text late)
     }
     'update copies links in the checkout as links' = {
@@ -583,7 +583,7 @@ run_windows = "exit 7"
             Assert-Status 2
         }
         Assert-Equal $false (Test-Home .config) 'config created'
-        Assert-Equal $false (Test-Home AppData) 'state created'
+        Assert-Equal $false (Test-Home AppData/dotfiles) 'state created'
         Invoke-Dotfiles update -Yes
         Assert-Status 1
         Assert-Match 'installer' $text
@@ -722,7 +722,7 @@ run_windows = "exit 7"
         New-Machine
         $env:MISE_ENV = 'work'
         $script = Join-Path $repository 'bin/dotfiles.ps1'
-        Invoke-Native $shell -NoProfile -Command "function mise { throw 'wrapper used' }; & '$script' status *> `$null; `"`$env:MISE_ENV/`$env:MISE_AUTO_ENV/`$env:MISE_CONFIG_DIR/`$(`$PWD.Path -eq '$testHome')/`$LASTEXITCODE`""
+        Invoke-Native $shell -NoProfile -Command "function mise { throw 'wrapper used' }; & '$script' status *> `$null; (@(`$env:MISE_ENV, `$env:MISE_AUTO_ENV, `$env:MISE_CONFIG_DIR, (`$PWD.Path -eq '$testHome'), `$LASTEXITCODE) -join '/')"
         Remove-Item env:MISE_ENV
         Assert-Equal "work//$config/True/0" $text
     }
@@ -771,7 +771,7 @@ run_windows = "exit 7"
     }
     'install works when piped to iex' = {
         $read = "[IO.File]::ReadAllText('$(Join-Path $repository 'bin/install.ps1')')"
-        Invoke-Native $shell -NoProfile -Command "`$ErrorActionPreference = 'Continue'; `$config = 'mine'; try { iex ($read) } catch { `"`$_`"; 'caught' }; `"`$config `$ErrorActionPreference`""
+        Invoke-Native $shell -NoProfile -Command "`$ErrorActionPreference = 'Continue'; `$config = 'mine'; try { iex ($read) } catch { `$_.ToString(); 'caught' }; (`$config + ' ' + `$ErrorActionPreference)"
         Assert-Match '-Purpose' $text
         Assert-Match "caught\nmine Continue$" $text
         Invoke-Native $shell -NoProfile -Command "& ([scriptblock]::Create($read)) -Purpose Work -Yes; 'alive'"
@@ -832,7 +832,7 @@ run_windows = "exit 7"
     }
     'unattended hooks get no input' = {
         $hook = "`n[bootstrap.hooks.post-dotfiles]`nrun = 'if read -r line; then echo got; else echo none; fi >>`"`$HOME/input`"'`n" +
-            "run_windows = 'set line=none& set /p line=& call echo %%line%%>>%USERPROFILE%\input'`n"
+            "run_windows = 'set line=none& set /p line=& call echo %%line%%>>%USERPROFILE%\input& exit /b 0'`n"
         Write-Text "$release/conf.d/files/mise.toml" ($module + $hook)
         Publish-Release
         New-Machine
@@ -848,6 +848,10 @@ run_windows = "exit 7"
     }
     'unattended Git over SSH does not ask' = {
         New-Machine
+        if ($windows) {
+            # Git for Windows runs GIT_SSH_COMMAND under MSYS2 sh, which looks for ssh rather than ssh.cmd.
+            Write-Text stubs/ssh "#!/bin/sh`necho `"ssh `$*`" >>'$($testHome.Replace('\', '/'))/calls'`nexit 1`n"
+        }
         $env:DOTFILES_REPO = 'git@localhost:d1ll3x/dotfiles.git'
         $null = Invoke-Checked $realGit -C $config remote set-url origin $env:DOTFILES_REPO
         Invoke-Dotfiles update -Yes

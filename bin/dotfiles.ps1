@@ -381,9 +381,20 @@ function Get-MiseState([string]$Root, [string]$Environments, [string[]]$Argument
     if ($Environments) { $Arguments = @('-E', $Environments) + $Arguments }
     Set-Environment MISE_CONFIG_DIR $Root
     Set-Environment MISE_STATE_DIR $questionState
+    $moved = $Root -cne $config
+    if ($moved) {
+        # Another directory keeps ~/.config/mise from loading as a project config.
+        $ceiling = if ($env:MISE_CEILING_PATHS) { "$questionState$([IO.Path]::PathSeparator)$($env:MISE_CEILING_PATHS)" } else { $questionState }
+        Set-Environment MISE_CEILING_PATHS $ceiling
+        Push-Location -LiteralPath $questionEmpty
+    }
     try {
         (Get-Output $mise ($Arguments + '--json')) -join "`n" | ConvertFrom-Json
     } finally {
+        if ($moved) {
+            Pop-Location
+            Reset-Environment MISE_CEILING_PATHS
+        }
         Set-Environment MISE_CONFIG_DIR $config
         Reset-Environment MISE_STATE_DIR
     }
@@ -553,12 +564,29 @@ function Get-Review([string]$Root, [string]$Environments, [string]$Selected, [st
     $single = @($entries | Where-Object { $_.mode -cne 'symlink-each' } | ForEach-Object { Get-TargetPath $_ })
     foreach ($entry in $entries) {
         if ($entry.state -ceq 'applied') { continue }
+        $groupChanged = $false
+        $windowsCopies = @()
         foreach ($file in Get-ManagedFile $entry) {
             if ($file.Directory -and $file.Path -in $single) { continue }
             $path = Get-Blocker $file.Path
             $effect = if ($path) { 'Conflicts' } else { Get-Effect $Root $entry.mode $file ($entry.target -in $Rendered) }
             if (-not $path) { $path = $file.Path }
-            if ($effect -and $path -notin $review[$effect]) { $review[$effect] += $path }
+            if ($effect) {
+                $groupChanged = $true
+                if ($path -notin $review[$effect]) { $review[$effect] += $path }
+            } elseif ($windows -and $entry.mode -ceq 'symlink-each') {
+                $existingItem = Get-Item -Force -LiteralPath $file.Path -ErrorAction Ignore
+                if ($existingItem -and -not $existingItem.PSIsContainer -and -not (Get-LinkTarget $existingItem)) {
+                    $windowsCopies += $file.Path
+                }
+            }
+        }
+        # On Windows, mise copies symlink-each files and refuses to overwrite any
+        # existing copy in the group when re-applying it, even unchanged ones.
+        if ($groupChanged) {
+            foreach ($copyPath in $windowsCopies) {
+                if ($copyPath -notin $review.Stale) { $review.Stale += $copyPath }
+            }
         }
     }
 
@@ -1070,6 +1098,8 @@ try {
         $miseStateHome = if ($env:XDG_STATE_HOME) { $env:XDG_STATE_HOME } elseif ($windows) { $stateHome } else { Join-Path $userHome '.local/state' }
         $answers = Join-Path $(if ($env:MISE_STATE_DIR) { $env:MISE_STATE_DIR } else { Join-Path $miseStateHome 'mise' }) 'vars.toml'
         $null = New-Item -ItemType Directory $questionState
+        $questionEmpty = Join-Path $questionState 'empty'
+        $null = New-Item -ItemType Directory $questionEmpty
         if (Test-Path -LiteralPath $answers) { Copy-Item -LiteralPath $answers $questionState }
         $backups = Get-UniquePath (Join-Path $stateHome "dotfiles/backups/$timestamp")
         Enable-Gum
