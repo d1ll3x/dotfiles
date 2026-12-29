@@ -126,7 +126,7 @@ class Identity(Machine):
         manual = b"[user]\n  name = Machine\n  signingkey = custom\n"
         local.write_bytes(manual)
         for purpose in ("work", "personal"):
-            self.run_cmd("mise", "-E", purpose, "dot", "apply", "--yes", str(local))
+            self.run_cmd("mise", "-E", purpose, "dot", "apply", "--yes", "~/.config/git/config.local")
             self.assertEqual(local.read_bytes(), manual)
 
 

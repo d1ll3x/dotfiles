@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Install Arch prerequisites
         if: matrix.target.name == 'arch'
-        run: pacman -Syu --noconfirm git curl unzip zsh openssh libatomic python
+        run: pacman -Syu --noconfirm git curl unzip zsh openssh libatomic python diffutils
       - name: Install Zsh for the shell tests
         if: matrix.target.name == 'ubuntu'
         run: command -v zsh || { sudo apt-get update && sudo apt-get install -y zsh; }
@@ -89,4 +89,4 @@ jobs:
           cd "$HOME"
           mise config ls
           mise install --locked
-          mise run test
+          mise run --skip-tools test

@@ -54,7 +54,7 @@ read_purpose() {
 select_environments() {
   local kept
   kept=$(environments "$1")
-  kept=$(grep -vxE 'personal|work|workstation|dev-tools|ai-tools|' <<<"$kept") || true
+  kept=$(printf '%s\n' "$kept" | grep -vxE 'personal|work|workstation|dev-tools|ai-tools' | grep .) || true
   printf '%s\n' ${kept:+"$kept"} "$2" | paste -sd , -
 }
 
