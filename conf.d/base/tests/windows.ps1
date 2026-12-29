@@ -832,7 +832,7 @@ run_windows = "exit 7"
     }
     'unattended hooks get no input' = {
         $hook = "`n[bootstrap.hooks.post-dotfiles]`nrun = 'if read -r line; then echo got; else echo none; fi >>`"`$HOME/input`"'`n" +
-            "run_windows = 'set line=none& set /p line=& call echo %%line%%>>%USERPROFILE%\input& exit /b 0'`n"
+            "run_windows = 'cmd /v:on /c `"set line=none& set /p line=& echo !line!>>%USERPROFILE%\input& exit /b 0`"'`n"
         Write-Text "$release/conf.d/files/mise.toml" ($module + $hook)
         Publish-Release
         New-Machine
