@@ -21,14 +21,7 @@ mode = "symlink"
 
 [bootstrap.hooks.final]
 description = "Check WSL Windows host dependencies"
+# A missing Windows host tool must not fail the bootstrap.
 run = '''
-PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
-if ! command -v powershell.exe >/dev/null 2>&1; then
-  if ! command -v win32yank.exe >/dev/null 2>&1; then
-    echo "WARNING: for clipboard access enable Windows interoperability or install win32yank.exe" >&2
-  fi
-  if ! command -v wslview >/dev/null 2>&1; then
-    echo "WARNING: for browser links enable Windows interoperability or install wslview" >&2
-  fi
-fi
+sh {{ [config_root, "check-wsl.sh"] | join_path | quote }} || :
 '''

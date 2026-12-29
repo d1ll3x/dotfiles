@@ -1,7 +1,1 @@
-min_version = "2026.12.16"
-
-[settings]
-lockfile = true
-
-[vars]
-_validate_env = "{% if mise_env is defined and 'personal' in mise_env and 'work' in mise_env %}{{ throw(message='personal and work roles cannot be combined') }}{% endif %}"
+# Transitional entry point. Global settings now live in conf.d/base/mise.toml.

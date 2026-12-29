@@ -1,0 +1,12 @@
+#!/bin/sh
+# Start wsl2-ssh-agent from the configured mise shims directory.
+set -eu
+{% set data_home = get_env(name="XDG_DATA_HOME", default="") -%}
+{% if data_home == "" %}{% set data_home = env.HOME ~ "/.local/share" %}{% endif -%}
+{% set data_dir = get_env(name="MISE_DATA_DIR", default="") -%}
+{% if data_dir == "" %}{% set data_dir = data_home ~ "/mise" %}{% endif -%}
+{% set shims_dir = get_env(name="MISE_SHIMS_DIR", default="") -%}
+{% if shims_dir == "" %}{% set shims_dir = data_dir ~ "/shims" %}{% endif -%}
+default_shims={{ shims_dir | quote }}
+shims=${MISE_SHIMS_DIR:-${MISE_DATA_DIR:+${MISE_DATA_DIR}/shims}}
+exec "${shims:-$default_shims}/wsl2-ssh-agent" --foreground --verbose --socket="$HOME/.ssh/wsl2-ssh-agent.sock"

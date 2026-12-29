@@ -1,46 +1,11 @@
 [vars]
 ssh_identity_agent = "{% if mise_env is defined and 'personal' in mise_env %}//./pipe/openssh-ssh-agent{% endif %}"
 
-# mise uses cmd /c, so the rendered command must avoid newlines, double quotes and cmd metacharacters.
+# mise runs this with cmd: double quotes keep spaces, & and ^ in a path literal.
 [bootstrap.hooks.pre-dotfiles]
 description = "Set up the SSH key and agent"
 run_windows = """\
-powershell -NoProfile -Command \
-{% if vars.ssh_identity_agent %}\
-if ((Get-Service ssh-agent -ErrorAction SilentlyContinue).Status -eq 'Running') { \
-Write-Warning 'The OpenSSH agent service blocks the Bitwarden SSH agent. In PowerShell as administrator, run: Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled' \
-}; \
-exit 0\
-{% else %}\
-{% if mise_env is defined and "work" in mise_env %}\
-$agent = Get-Service ssh-agent -ErrorAction SilentlyContinue; \
-$user = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent()); \
-if (-not $agent) { \
-Write-Warning 'No OpenSSH agent service: add OpenSSH Client under Optional features in Settings, then rerun mise bootstrap' \
-} elseif ($agent.Status -eq 'Running' -and $agent.StartType -eq 'Automatic') { \
-} elseif ($user.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { \
-Set-Service ssh-agent -StartupType Automatic -ErrorAction Stop; \
-Start-Service ssh-agent -ErrorAction Stop \
-} else { \
-Write-Warning 'The OpenSSH agent service is not set up. In PowerShell as administrator, run: Set-Service ssh-agent -StartupType Automatic; Start-Service ssh-agent. Then rerun mise bootstrap' \
-}; \
-{% endif %}\
-$key = '{{ vars.ssh_identity_file | replace(from="'", to="''") }}'; \
-if (-not (Test-Path $key)) { \
-if (Test-Path ($key + '.pub')) { Write-Output 'Public key exists without its private key'; exit 1 }; \
-if ([Console]::IsInputRedirected) { Write-Output 'No terminal for a passphrase: rerun mise bootstrap in a terminal'; exit 0 }; \
-$null = New-Item -ItemType Directory -Force (Split-Path $key); \
-ssh-keygen -t ed25519 -f $key; \
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } \
-}; \
-{% if mise_env is defined and "work" in mise_env %}\
-if ((Get-Service ssh-agent -ErrorAction SilentlyContinue).Status -ne 'Running') { exit 0 }; \
-if (-not (Test-Path ($key + '.pub'))) { Write-Warning ('Cannot check the OpenSSH agent without ' + $key + '.pub: load the key with ssh-add'); exit 0 }; \
-$public = (Get-Content ($key + '.pub')).Split(' ')[1]; \
-if ((ssh-add -L) -match [regex]::Escape($public)) { exit 0 }; \
-if ([Console]::IsInputRedirected) { Write-Warning ('Load the key into the OpenSSH agent: ssh-add ' + $key); exit 0 }; \
-ssh-add $key; \
-exit $LASTEXITCODE\
-{% endif %}\
-{% endif %}\
+powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/setup.ps1"\
+{% if not vars.ssh_identity_agent %} -IdentityFile "{{ vars.ssh_identity_file }}"\
+{% if mise_env is defined and "work" in mise_env %} -UseOpenSshAgent{% endif %}{% endif %}\
 """

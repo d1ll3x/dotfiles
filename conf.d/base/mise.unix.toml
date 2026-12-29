@@ -1,0 +1,15 @@
+[vars]
+platform_loaded = true
+
+[dotfiles."~/.local/bin/dotfiles"]
+source = "../../bin/dotfiles.sh"
+mode = "symlink"
+
+# Keeps this fragment loading once miserc.toml no longer enables auto_env.
+[bootstrap.hooks.pre-packages]
+description = "Save the machine purpose and platform discovery"
+run = '''
+export MISE_CONFIG_DIR={{ mise_config_dir | quote }}
+export PATH={{ mise_bin | dirname | quote }}:"$PATH"
+bash {{ config_root | quote }}/purpose.sh migrate
+'''
