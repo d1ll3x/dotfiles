@@ -1,0 +1,35 @@
+name: powershell-lint
+
+on:
+  pull_request:
+    paths:
+      - "**.ps1"
+      - "**.psm1"
+      - "**.psd1"
+      - ".config/pssa.ps1"
+      - ".github/workflows/powershell-lint.yml"
+      - "hk.pkl"
+      - ".config/mise.toml"
+      - ".config/mise.lock"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  powershell-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.21
+          install_args: hk aqua:PowerShell/PowerShell http:psscriptanalyzer
+      - run: hk check --all --step hk-validate --step powershell

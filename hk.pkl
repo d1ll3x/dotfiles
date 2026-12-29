@@ -3,7 +3,11 @@ import "hk:/Builtins.pkl"
 
 steps {
   ["hk-validate"] = Builtins.hk_validate
-  ["betterleaks"] = Builtins.betterleaks
+  ["betterleaks"] = (Builtins.betterleaks) {
+    env {
+      ["BETTERLEAKS_CONFIG"] = ".betterleaks.toml"
+    }
+  }
 
   ["mise-format"] = (Builtins.mise_config_dir) {
     glob = List(".config/mise.toml", "config.toml", "conf.d/**/mise*.toml")
@@ -26,12 +30,18 @@ steps {
     glob = List("**/*.sh", "**/*.bash", "**/*.zsh", "**/.zprofile", "**/.zshrc", "**/.zstyles")
   }
 
+  ["shell-lint"] = (Builtins.shellcheck) {
+    match_any = null
+    glob = List("**/*.sh", "**/*.bash")
+  }
+
+  ["powershell"] = new Step {
+    glob = List("**/*.ps1", "**/*.psm1", "**/*.psd1")
+    check = "pwsh -NoProfile -NonInteractive -File .config/pssa.ps1 {{files}}"
+  }
+
   ["actions"] = Builtins.actionlint
   ["markdown"] = Builtins.rumdl
-  ["ruff-lint"] = Builtins.ruff
-  ["ruff-format"] = (Builtins.ruff_format) {
-    depends = "ruff-lint"
-  }
 }
 
 hooks {
