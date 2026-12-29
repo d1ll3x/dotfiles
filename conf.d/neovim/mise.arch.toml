@@ -1,0 +1,3 @@
+# Node needs libatomic, which a minimal Arch install does not have.
+[bootstrap.packages]
+"pacman:libatomic" = "latest"
