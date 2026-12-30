@@ -1,5 +1,2 @@
-env_conf_d = true
+# Keep platform discovery active until the first migration to miserc.local.toml.
 auto_env = true
-
-[env_sets]
-workstation = ["dev-tools", "ai-tools"]

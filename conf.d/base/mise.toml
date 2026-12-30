@@ -1,0 +1,40 @@
+min_version = "2026.12.16"
+
+[settings]
+lockfile = true
+
+[vars]
+_validate_env = "{% if mise_env is defined and 'personal' in mise_env and 'work' in mise_env %}{{ throw(message='Choose either personal or work') }}{% endif %}"
+
+# An update can remove the old discovery file before mise reloads the checkout.
+# Stop before packages or files if it missed the operating system fragments.
+[bootstrap.hooks.pre-packages]
+description = "Check platform discovery and machine purpose"
+run = '''
+{% if not vars.platform_loaded | default(value=false) %}
+{{ throw(message="Platform configuration missing. Run the dotfiles installer once to enable auto_env.") }}
+{% elif mise_env is not defined or ("personal" not in mise_env and "work" not in mise_env) %}
+{{ throw(message="Choose personal or work with the dotfiles installer.") }}
+{% endif %}
+'''
+
+[tasks."test:base"]
+description = "Test adoption, migration and the dotfiles commands in disposable homes"
+dir = "~"
+run = "bash {{ config_root | quote }}/tests/migration.sh"
+
+[tasks."test:git"]
+description = "Test Git identity and signing key selection"
+dir = "~"
+run = "bash {{ config_root | quote }}/../git/tests/test.sh"
+
+[tasks."test:ssh"]
+description = "Test SSH setup with simulated agents and services"
+dir = "~"
+run = "bash {{ config_root | quote }}/../ssh/tests/test.sh"
+run_windows = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/../ssh/tests/setup.tests.ps1"'
+
+[tasks.test]
+dir = "~"
+description = "Run all machine configuration tests"
+depends = ["test:base", "test:git", "test:ssh"]
