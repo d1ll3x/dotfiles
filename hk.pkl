@@ -35,6 +35,11 @@ steps {
     glob = List("**/*.sh", "**/*.bash")
   }
 
+  ["powershell"] = new Step {
+    glob = List("**/*.ps1", "**/*.psm1", "**/*.psd1")
+    check = "pwsh -NoProfile -NonInteractive -File .config/pssa.ps1 {{files}}"
+  }
+
   ["actions"] = Builtins.actionlint
   ["markdown"] = Builtins.rumdl
 }

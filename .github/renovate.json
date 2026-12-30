@@ -1,0 +1,77 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.config/mise\\.toml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s+[^\\n]*?=\\s*[\"'](?<currentValue>[^\"']+)[\"']"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Gum pins in the CLIs, kept equal to conf.d/cli-tools.",
+      "managerFilePatterns": ["/^bin/dotfiles\\.(sh|ps1)$/"],
+      "matchStrings": ["(?:gum_version=|'gum@)(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "charmbracelet/gum",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The jq pin in the Bash CLI, kept equal to conf.d/cli-tools.",
+      "managerFilePatterns": ["/^bin/dotfiles\\.sh$/"],
+      "matchStrings": ["jq_version=(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)"],
+      "depNameTemplate": "jqlang/jq",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^jq-(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Current mise release in workflows. The minimum stays put.",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": [
+        "mise: \\[\"\\d+\\.\\d+\\.\\d+\", \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"\\]",
+        "version: (?<currentValue>20\\d\\d\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The container image in the bootstrap matrix.",
+      "managerFilePatterns": ["/^\\.github/workflows/bootstrap\\.yml$/"],
+      "matchStrings": ["container: (?<depName>archlinux):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "groupName": "GitHub Actions",
+      "matchManagers": ["github-actions"]
+    },
+    {
+      "groupName": "machine tools",
+      "matchFileNames": ["conf.d/**", "bin/**"]
+    },
+    {
+      "groupName": "contributor tooling",
+      "matchFileNames": [".config/**"]
+    },
+    {
+      "groupName": "mise",
+      "matchDepNames": ["jdx/mise"]
+    },
+    {
+      "description": "Review lock regeneration for module and contributor updates before opening a PR.",
+      "matchFileNames": ["conf.d/**", "bin/**", ".config/**"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
