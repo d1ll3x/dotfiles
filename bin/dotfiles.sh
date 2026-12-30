@@ -24,12 +24,21 @@ Commands:
   purpose personal|work    Change the purpose, then offer to apply it
   logs                     Show the summary of the last operation
 
+Without a command, a terminal gets a menu.
+
 Options:
-  --purpose personal|work  Use this purpose instead of asking
-  --yes                    Run without asking; fails if a conflict needs a decision
-  --plain                  Use plain prompts instead of Gum
-  --force-dotfiles         Replace conflicting files after backing them up
+  --purpose personal|work  Purpose to save when applying
+  --yes                    Unattended: never prompt, stop where consent is missing
+  --force-dotfiles         Allow replacing conflicting files after backing them up
+  --plain                  Plain text prompts and output
   -h, --help               Show this help
+
+Exit status: 0 on success, 2 on usage errors, 130 if cancelled, or the status
+of the command that failed.
+
+Environment:
+  NO_COLOR                 Disable colours
+  DOTFILES_REPO            Another repository: owner/name or a Git URL
 USAGE
 }
 
@@ -60,6 +69,9 @@ short() {
 }
 
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+# --- Summary of the last operation. Only fixed text, paths and versions: no
+# command output, prompt answers or remote URLs.
 
 log_start() {
   log_file=$state/last-run.log
@@ -99,6 +111,8 @@ finish() {
   [ -z "$work" ] || rm -rf "$work"
   exit "$status"
 }
+
+# --- Terminal
 
 # Sets gum for prompts, or leaves it empty for plain ones. Downloads it only
 # with "install", because every other command must work offline.
@@ -180,6 +194,8 @@ need_consent_source() {
   [ -n "$interactive$yes" ] || usage_error "No terminal for questions. Use --yes to run unattended."
 }
 
+# --- Platform and tools
+
 in_wsl() { [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; }
 
 platform() {
@@ -250,6 +266,8 @@ fresh() {
   (cd "$HOME" && exec env -u MISE_AUTO_ENV "$mise" "$@")
 }
 
+# --- Purpose
+
 purpose_tool() {
   PATH=${mise%/*}:$PATH MISE_CONFIG_DIR=$config bash "$tools/conf.d/base/purpose.sh" "$@"
 }
@@ -279,6 +297,8 @@ select_environments() {
     environments=$(purpose_tool select "$purpose") || die "Cannot read the saved environments."
   fi
 }
+
+# --- Repository
 
 # Reduce the forms of a repository address to one, without credentials.
 repository_id() {
@@ -347,6 +367,8 @@ prepare_update() {
     die "The update does not fit on the local changes. Commit, stash or push them in $(short "$config"), then rerun."
   }
 }
+
+# --- Review: what a configuration changes on this machine
 
 # Run mise on the configuration under review, without writing to the state of
 # this machine. Saved answers are copied, because templates use them.
@@ -627,6 +649,8 @@ check_privileges() {
   fi
 }
 
+# --- Changes
+
 # A new directory for the originals that this run replaces.
 new_backup() {
   mkdir -p "$state/backups"
@@ -758,6 +782,8 @@ approve_staged() {
   approve "The checkout is updated but not applied. Continue with: $(retry_command)"
 }
 
+# --- Checks
+
 check() {
   local result=$1 text=$2 fix=${3:-}
   case $result in
@@ -859,7 +885,90 @@ check_path() {
   esac
 }
 
-quick_checks() { :; }
+check_ssh() {
+  local settings agent file status=0
+  if ! command -v ssh >/dev/null; then
+    check failed "OpenSSH client is missing" "Install it with the package manager of this system."
+    return
+  fi
+  settings=$(ssh -G github.com 2>/dev/null) || settings=
+  agent=$(printf '%s\n' "$settings" | sed -n 's/^identityagent //p')
+  case $agent in
+  "" | SSH_AUTH_SOCK) agent=${SSH_AUTH_SOCK:-} ;;
+  "~/"*) agent=$HOME/${agent#"~/"} ;;
+  esac
+  if [ -n "$agent" ]; then
+    SSH_AUTH_SOCK=$agent ssh-add -l >/dev/null 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then
+      check ok "The SSH agent holds a key"
+      return
+    fi
+  fi
+  while IFS= read -r file; do
+    case $file in "~/"*) file=$HOME/${file#"~/"} ;; esac
+    if [ -f "$file" ]; then
+      check ok "SSH key: $(short "$file")"
+      return
+    fi
+  done <<<"$(printf '%s\n' "$settings" | sed -n 's/^identityfile //p')"
+  if [ -n "$agent" ]; then
+    check failed "No SSH key in the agent" "Unlock the agent and add a key, for example in Bitwarden Desktop."
+  else
+    check failed "No SSH key" "Run in a terminal: dotfiles apply"
+  fi
+}
+
+check_github() {
+  local gh
+  gh=$(fresh which gh 2>/dev/null) || gh=$(command -v gh) || {
+    check failed "GitHub CLI is missing" "Run: dotfiles apply"
+    return
+  }
+  if "$gh" auth status >/dev/null 2>&1; then
+    check ok "GitHub CLI is logged in"
+  else
+    check optional "GitHub CLI is not logged in" "Run: gh auth login"
+  fi
+}
+
+check_login_shell() {
+  local shell
+  [ -n "$jq" ] || return 0
+  shell=$(fresh bootstrap status --json 2>/dev/null </dev/null |
+    "$jq" -r '.login_shell // {} | select(.available and .state != "set") | .shell') || shell=
+  if [ -n "$shell" ]; then
+    check failed "The login shell is not $shell" "Run: dotfiles apply"
+  else
+    check ok "Login shell"
+  fi
+}
+
+check_wsl() {
+  local script name output
+  in_wsl || return 0
+  for name in ssh shell; do
+    script=$config/conf.d/$name/check-wsl.sh
+    [ -f "$script" ] || continue
+    if output=$(sh "$script" 2>&1); then
+      check ok "WSL: $name integration with Windows"
+    else
+      check failed "WSL: $name integration with Windows"
+      printf '%s\n' "$output" | sed 's/^/          /'
+    fi
+  done
+}
+
+# Local checks after a change. They report, but never fail a successful run.
+quick_checks() {
+  quiet=1
+  failures=0
+  if check_configuration; then check_state; fi
+  check_git
+  check_path
+  echo "Run dotfiles doctor to check SSH, GitHub and the rest."
+}
+
+# --- Commands
 
 command_install() {
   [ -f "$tools/conf.d/base/purpose.sh" ] || die "Incomplete dotfiles repository."
@@ -1003,16 +1112,31 @@ command_status() {
 }
 
 command_doctor() {
+  quiet=
   failures=0
   check_mise
-  if check_configuration; then
-    check_state
+  if [ ! -f "$config/conf.d/base/purpose.sh" ]; then
+    check failed "$(short "$config") does not hold these dotfiles" "Run the installer: https://github.com/d1ll3x/dotfiles"
+  elif [ -n "$mise" ]; then
+    if [ "$destination" = checkout ]; then
+      check ok "Checkout of $(repository_id "$repository")"
+    else
+      check failed "$(short "$config") has another origin, so dotfiles update cannot use it" "Compare with: git -C $(short "$config") remote -v"
+    fi
+    if check_configuration; then
+      check_state
+      check_login_shell
+    fi
+    check_github
   fi
   check_git
+  check_ssh
   check_path
+  check_wsl
+  echo
   if [ "$failures" -gt 0 ]; then
-    echo "$failures problem(s) found."
-    exit 1
+    echo "$failures checks failed."
+    return 1
   fi
   echo "No problems found."
 }
@@ -1023,6 +1147,30 @@ command_logs() {
   else
     echo "No operation has been recorded yet."
   fi
+}
+
+command_menu() {
+  need_checkout
+  find_gum
+  purpose=$(purpose_tool read 2>/dev/null) || purpose="no saved purpose"
+  heading "Dotfiles: $(platform), $purpose"
+  choose "What do you want to do?" "Apply the local configuration" "Update and apply" \
+    "Upgrade packages and tools" "Preview changes" "Show status" "Check for problems" \
+    "Change the purpose" "Show the last summary" "Quit"
+  case $choice in
+  1) run_command apply ;;
+  2) run_command update ;;
+  3) run_command upgrade ;;
+  4) run_command preview ;;
+  5) run_command status ;;
+  6) run_command doctor ;;
+  7)
+    choose "What is this machine for?" Personal Work
+    if [ "$choice" = 1 ]; then argument=personal; else argument=work; fi
+    run_command purpose
+    ;;
+  8) run_command logs ;;
+  esac
 }
 
 run_command() {
@@ -1043,6 +1191,7 @@ run_command() {
   apply | update | upgrade | purpose | status) find_gum ;;
   esac
   case $1 in
+  menu) command_menu ;;
   install) command_install ;;
   apply) command_apply ;;
   update) command_update ;;
@@ -1125,6 +1274,7 @@ main() {
   log_file=
   work=
   parse_arguments "$@"
+
   [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not a directory"
   config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
   config=${config%/}
@@ -1143,7 +1293,9 @@ main() {
   upgrade=
   quiet=
   trust_links=1
+  # The saved purpose decides, not the environment of the calling shell.
   unset MISE_ENV
+
   interactive=
   case ${CI:-} in
   "" | false | 0) if [ -t 0 ] && [ -t 1 ] && [ -z "$yes" ]; then interactive=1; fi ;;
@@ -1151,14 +1303,19 @@ main() {
   if [ -z "$interactive" ]; then
     export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
   fi
+
   if [ -z "$command" ]; then
-    usage
-    exit 0
+    if [ -z "$interactive" ]; then
+      usage
+      exit 0
+    fi
+    command=menu
   fi
   if [ "$command" = install ]; then
     tools=$(cd "$argument" && pwd -P)
     argument=
   fi
+
   work=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles.XXXXXX")
   trap finish EXIT
   trap 'exit 130' INT
@@ -1168,7 +1325,9 @@ main() {
   mkdir "$work/state" "$work/empty"
   local answers=${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}/vars.toml
   if [ -f "$answers" ]; then cp "$answers" "$work/state"; fi
+
   find_mise
+  local status=0
   run_command "$command"
 }
 
