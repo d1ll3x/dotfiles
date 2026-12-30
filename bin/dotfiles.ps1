@@ -18,7 +18,6 @@ param(
     [string]$Candidate
 )
 
-
 $ErrorActionPreference = 'Stop'
 $repository = if ($env:DOTFILES_REPO) { $env:DOTFILES_REPO } else { 'https://github.com/d1ll3x/dotfiles.git' }
 # mise uses MISE_TILDE_HOME or the profile directory on Windows, even if HOME points elsewhere.
@@ -34,13 +33,16 @@ $powershell = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'p
 $utf8 = New-Object Text.UTF8Encoding $false
 # A staging run must do nothing else. This part has no hooks and needs macOS.
 $stageOnly = '--only', 'macos-launchd-agents', '--yes'
+$minimumMise = '2026.12.16'
 # The same version as conf.d/cli-tools, for a machine that does not have it yet.
 $gumTool = 'gum@2.0.2'
 $purposes = 'personal', 'work'
 $cancelled = 130
+$timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $interactive = -not ($Yes -or $env:CI -notin $null, '', '0', 'false' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected)
 $gum = $null
 $logFile = $null
+$script:exitCode = 1
 # Whether our checkout was here before this run. Without it, no file is ours.
 $script:managed = $false
 $environment = @{}
@@ -48,12 +50,34 @@ $saved = @{}
 
 function Get-Usage {
     @'
-Usage: dotfiles [-Help]
+Usage: dotfiles [command] [options]
 
-Commands are wired in a later stack PR.
+Commands:
+  apply                  Apply the local configuration
+  update                 Get the latest configuration and apply it
+  upgrade                Update, and upgrade packages and tools within their pins
+  preview                Show what apply would change, without changing anything
+  status                 Show the state of this machine and its managed files
+  doctor                 Check the setup and explain how to fix it
+  purpose                Print the saved purpose of this machine
+  purpose personal|work  Change the purpose, then offer to apply it
+  logs                   Show the summary of the last operation
+
+Without a command, a terminal gets a menu.
 
 Options:
-  -Help                    Show this help
+  -Purpose Personal|Work  Purpose to save when applying
+  -Yes                    Unattended: never prompt, stop where consent is missing
+  -ForceDotfiles          Allow replacing conflicting files after backing them up
+  -Plain                  Plain text prompts and output
+  -Help                   Show this help
+
+Exit status: 0 on success, 2 on usage errors, 130 if cancelled, or the status
+of the command that failed.
+
+Environment:
+  NO_COLOR                Disable colours
+  DOTFILES_REPO           Another repository: owner/name or a Git URL
 '@
 }
 
@@ -911,6 +935,32 @@ function Test-SearchPath {
     }
 }
 
+function Test-Ssh {
+    $ssh, $add = foreach ($name in 'ssh', 'ssh-add') { Get-Command $name -CommandType Application -ErrorAction Ignore | Select-Object -First 1 }
+    if (-not $add) {
+        Write-Check FAILED 'The OpenSSH client is missing' 'Add OpenSSH Client under Optional features in Settings.'
+        return
+    }
+    $null = Get-Output $add.Source '-l' -Probe
+    if ($LASTEXITCODE -eq 0) {
+        Write-Check OK 'The SSH agent holds a key'
+        return
+    }
+    $settings = Get-Output $ssh.Source '-G', 'github.com' -Probe
+    foreach ($line in $settings -match '^identityfile ') {
+        $file = $line.Substring(13) -replace '^~', $userHome
+        if ($windows -and -not ($settings -match '^identityagent .*pipe') -and (Test-Path -LiteralPath $file)) {
+            Write-Check OK "SSH key: $(Format-Path $file)"
+            return
+        }
+    }
+    if ((Get-SavedPurpose) -ceq 'work') {
+        Write-Check FAILED 'No SSH key in the Windows agent' 'Run in a terminal: dotfiles apply. It explains how to start the agent and loads the key.'
+    } else {
+        Write-Check FAILED 'No SSH key in the agent' 'Unlock Bitwarden Desktop, enable its SSH agent, and disable the OpenSSH Authentication Agent service.'
+    }
+}
+
 function Test-GitHub {
     $gh = Get-Command gh -CommandType Application -ErrorAction Ignore | Select-Object -First 1
     if (-not $gh) {
@@ -931,9 +981,139 @@ function Test-Quickly {
     Write-Host 'Done. Run dotfiles doctor to check SSH, GitHub and the rest.'
 }
 
-if ($Help -or $Command -cin '--help', 'help' -or -not $Command) {
+function Test-Machine {
+    Set-Environment MISE_AUTO_ENV ''
+    Write-Check OK "mise $miseVersion"
+    if (Test-Checkout) {
+        Write-Check OK 'Checkout of the dotfiles repository'
+    } else {
+        Write-Check FAILED "$(Format-Path $config) has another origin, so dotfiles update cannot use it" 'Run the dotfiles installer.'
+    }
+    if (Test-Configuration) { Test-State }
+    Test-GitHub
+    Test-Git
+    Test-Ssh
+    Test-SearchPath
+    Write-Host ''
+    if ($failures) { Stop-Operation "$failures checks failed." }
+    Write-Host 'No problems found.'
+}
+
+# --- Commands
+
+function Show-Menu {
+    $selected = Get-SavedPurpose
+    if (-not $selected) { $selected = 'no saved purpose' }
+    Write-Heading "Dotfiles: $(Get-Platform), $selected"
+    $commands = [ordered]@{
+        'Apply the local configuration' = 'apply'
+        'Update and apply'              = 'update'
+        'Upgrade packages and tools'    = 'upgrade'
+        'Preview changes'               = 'preview'
+        'Show status'                   = 'status'
+        'Check for problems'            = 'doctor'
+        'Change the purpose'            = 'purpose'
+        'Show the last summary'         = 'logs'
+        'Quit'                          = 'quit'
+    }
+    $choice = $commands[(Read-Choice 'What do you want to do?' @($commands.Keys))]
+    $new = if ($choice -ceq 'purpose') { (Read-Choice 'What is this machine for?' 'Personal', 'Work').ToLowerInvariant() }
+    Invoke-DotfilesCommand $choice $new
+}
+
+function Invoke-DotfilesCommand([string]$Name, [string]$Selected) {
+    switch ($Name) {
+        '' { Show-Menu }
+        'install' { Install-Checkout }
+        'apply' { Invoke-Apply }
+        'update' { Start-Log update; Update-Checkout }
+        'upgrade' { Start-Log upgrade; Update-Checkout -Upgrade }
+        'preview' { Show-Preview }
+        'status' { Show-Status }
+        'doctor' { Test-Machine }
+        'purpose' { if ($Selected) { Set-Purpose $Selected } else { Invoke-PurposeHelper $config 'read' } }
+        'logs' {
+            if (Test-Path -LiteralPath $logPath) { [IO.File]::ReadAllText($logPath).TrimEnd() } else { Write-Host 'No operation has been recorded yet.' }
+        }
+    }
+}
+
+# Reject what is not valid before looking at the machine.
+function Test-Option {
+    if ($Command -cnotin '', 'install', 'apply', 'update', 'upgrade', 'preview', 'status', 'doctor', 'purpose', 'logs') {
+        Stop-Operation "Unknown command '$Command'. See dotfiles -Help." 2
+    }
+    if ($Argument -and $Command -cne 'purpose') { Stop-Operation "Unexpected argument '$Argument'. See dotfiles -Help." 2 }
+    foreach ($value in $Purpose, $Argument) {
+        if ($value -and $value -notin $purposes) { Stop-Operation "Unknown purpose '$value': choose personal or work." 2 }
+    }
+    if ($Purpose -and $Command -cnotin 'install', 'apply', 'update', 'upgrade', 'preview') {
+        Stop-Operation "-Purpose does not apply here. Use: dotfiles purpose $Purpose" 2
+    }
+    if (($BackupConfig -or $Candidate) -and $Command -cne 'install') { Stop-Operation '-BackupConfig is an option of the installer.' 2 }
+    if ($Command -ceq 'install' -and -not $Candidate) { Stop-Operation 'Use the installer to install.' 2 }
+    if (-not $Yes -and -not $interactive -and ($Argument -or $Command -cin 'install', 'apply', 'update', 'upgrade')) {
+        Stop-Operation 'No terminal for questions. Use -Yes to run unattended.' 2
+    }
+}
+
+# PowerShell takes --help for a command name.
+if ($Help -or $Command -cin '--help', 'help' -or (-not $Command -and -not $interactive)) {
     Get-Usage
     exit 0
 }
-[Console]::Error.WriteLine("dotfiles: command '$Command' is not wired yet.")
-exit 2
+
+$script:failures = 0
+$script:quietChecks = $false
+$questionState = Join-Path ([IO.Path]::GetTempPath()) "dotfiles-state-$([Guid]::NewGuid())"
+try {
+    Push-Location -LiteralPath $userHome
+    Test-Option
+    # The saved purpose decides, not the environment of the calling shell.
+    Set-Environment MISE_ENV ''
+    Set-Environment MISE_AUTO_ENV 1
+
+    if ($Command -cne 'logs') {
+        $mise = Get-Tool mise
+        $git = Get-Tool git
+        if (-not $interactive) {
+            Set-Environment GIT_TERMINAL_PROMPT 0
+            Set-Environment GCM_INTERACTIVE never
+            # ssh asks on the console, even without an input.
+            $ssh = if ($env:GIT_SSH_COMMAND) { $env:GIT_SSH_COMMAND } else { Get-Output $git 'config', '--global', 'core.sshCommand' -Probe }
+            Set-Environment GIT_SSH_COMMAND "$(if ($ssh) { $ssh } else { 'ssh' }) -o BatchMode=yes"
+        }
+        $miseVersion = "$(Get-Output $mise '--version' -Probe)" -replace '^\D*(\d+\.\d+\.\d+).*$', '$1'
+        if ([version]$miseVersion -lt [version]$minimumMise) {
+            Stop-Operation "mise $miseVersion is older than $minimumMise. Run the dotfiles installer to update it."
+        }
+        if ($Command -cne 'install' -and -not (Test-Path -LiteralPath (Join-Path $config 'conf.d/base/purpose.ps1'))) {
+            Stop-Operation "$config does not hold these dotfiles, or a version from before this command. Run the dotfiles installer."
+        }
+        if ($Command -cin 'update', 'upgrade' -and -not (Test-Checkout)) {
+            Stop-Operation "$config has another origin. Run the dotfiles installer."
+        }
+        $script:managed = Test-Checkout
+        # Templates can use the answers that mise saved.
+        $miseStateHome = if ($env:XDG_STATE_HOME) { $env:XDG_STATE_HOME } elseif ($windows) { $stateHome } else { Join-Path $userHome '.local/state' }
+        $answers = Join-Path $(if ($env:MISE_STATE_DIR) { $env:MISE_STATE_DIR } else { Join-Path $miseStateHome 'mise' }) 'vars.toml'
+        $null = New-Item -ItemType Directory $questionState
+        $questionEmpty = Join-Path $questionState 'empty'
+        $null = New-Item -ItemType Directory $questionEmpty
+        if (Test-Path -LiteralPath $answers) { Copy-Item -LiteralPath $answers $questionState }
+        $backups = Get-UniquePath (Join-Path $stateHome "dotfiles/backups/$timestamp")
+        Enable-Gum
+    }
+
+    Invoke-DotfilesCommand $Command $Argument.ToLowerInvariant()
+    $script:exitCode = 0
+    Add-LogLine 'Result: completed'
+} catch {
+    [Console]::Error.WriteLine("dotfiles: $_")
+    Add-LogLine "Result: failed. $_"
+} finally {
+    if (Test-Path -LiteralPath $questionState) { Remove-Item -Recurse -Force -LiteralPath $questionState }
+    foreach ($name in $environment.Keys) { Reset-Environment $name }
+    Pop-Location
+}
+exit $script:exitCode
