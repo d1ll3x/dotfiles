@@ -1,0 +1,5 @@
+# Per-machine discovery and purpose, written after adoption.
+/miserc.local.toml
+
+# Local test runs
+__pycache__/
