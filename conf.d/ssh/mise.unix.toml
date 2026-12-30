@@ -1,23 +1,5 @@
 [bootstrap.hooks.pre-dotfiles]
 description = "Ensure ~/.ssh exists, with a local key if no agent is set"
 run = '''
-install -d -m 700 "$HOME/.ssh"
-
-{% if not vars.ssh_identity_agent %}
-key={{ vars.ssh_identity_file | quote }}
-
-if [ ! -e "$key" ] && [ ! -L "$key" ]; then
-  if [ -e "$key.pub" ] || [ -L "$key.pub" ]; then
-    echo "Public key exists without its private key" >&2
-    exit 1
-  fi
-
-  if [ ! -t 0 ]; then
-    echo "No terminal for a passphrase: skipping $key; rerun mise bootstrap in a terminal" >&2
-    exit 0
-  fi
-
-  ssh-keygen -t ed25519 -f "$key" -C "$(id -un)@$(uname -n)"
-fi
-{% endif %}
+sh {{ [config_root, "setup.sh"] | join_path | quote }} {% if not vars.ssh_identity_agent %}{{ vars.ssh_identity_file | quote }}{% endif %}
 '''
