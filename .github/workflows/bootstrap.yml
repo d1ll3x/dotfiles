@@ -1,0 +1,91 @@
+name: bootstrap
+
+on:
+  pull_request:
+    paths:
+      - ".gitignore"
+      - "bin/**"
+      - "conf.d/**"
+      - "mise.lock"
+      - "mise.*.lock"
+      - "mise*.toml"
+      - "miserc.toml"
+      - "config.toml"
+      - ".config/mise.toml"
+      - ".config/mise.lock"
+      - ".github/workflows/bootstrap.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.target.name }}
+    runs-on: ${{ matrix.target.runner }}
+    container: ${{ matrix.target.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { name: ubuntu, runner: ubuntu-latest, container: "" }
+          - { name: macos, runner: macos-latest, container: "" }
+          - { name: windows, runner: windows-latest, container: "" }
+          - name: arch
+            runner: ubuntu-latest
+            container: archlinux:base@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c
+    steps:
+      - name: Install Arch prerequisites
+        if: matrix.target.name == 'arch'
+        run: pacman -Syu --noconfirm git curl unzip zsh openssh libatomic python diffutils
+      - name: Install Zsh for the shell tests
+        if: matrix.target.name == 'ubuntu'
+        run: command -v zsh || { sudo apt-get update && sudo apt-get install -y zsh; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.21
+          install: false
+          cache: false
+      - name: Test from an isolated home
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root=$RUNNER_TEMP/dotfiles
+          workspace=$PWD
+          if command -v cygpath >/dev/null; then
+            root=$(cygpath -m "$root")
+            workspace=$(cygpath -m "$workspace")
+          fi
+          export HOME=$root/home USERPROFILE=$root/home MISE_TILDE_HOME=$root/home
+          export APPDATA=$HOME/AppData/Roaming LOCALAPPDATA=$HOME/AppData/Local
+          export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
+          export XDG_CACHE_HOME=$HOME/.cache XDG_STATE_HOME=$HOME/.local/state
+          export GIT_CONFIG_GLOBAL=$HOME/.gitconfig
+          export MISE_CONFIG_DIR=$XDG_CONFIG_HOME/mise MISE_DATA_DIR=$XDG_DATA_HOME/mise
+          export MISE_CACHE_DIR=$XDG_CACHE_HOME/mise MISE_STATE_DIR=$XDG_STATE_HOME/mise
+          export MISE_YES=1
+          unset MISE_ENV MISE_AUTO_ENV
+          mkdir -p "$XDG_CONFIG_HOME" "$APPDATA" "$LOCALAPPDATA"
+          git config --global core.autocrlf false
+          git config --global --add safe.directory '*'
+          git clone --quiet "$workspace" "$MISE_CONFIG_DIR"
+          git -C "$MISE_CONFIG_DIR" checkout --quiet -B main
+          printf 'auto_env = true\nenv = ["personal"]\n' >"$MISE_CONFIG_DIR/miserc.local.toml"
+          cd "$HOME"
+          mise config ls
+          mise install --locked
+          printf 'auto_env = true\nenv = ["work"]\n' >"$MISE_CONFIG_DIR/miserc.local.toml"
+          mise config ls
+          mise install --locked
+          mise run --skip-tools test

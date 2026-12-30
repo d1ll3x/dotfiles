@@ -24,16 +24,24 @@ dir = "~"
 run = [
   "bash {{ config_root | quote }}/tests/migration.sh",
   "bash {{ config_root | quote }}/tests/unix.sh",
+  "python3 -B {{ config_root | quote }}/tests/integration_test.py Discovery",
+  "python3 -B {{ config_root | quote }}/tests/parity_test.py",
 ]
 run_windows = [
   'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/migration.ps1"',
   'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/windows.ps1"',
+  'python -B "{{ config_root }}/tests/integration_test.py" Discovery',
+  'python -B "{{ config_root }}/tests/parity_test.py"',
 ]
 
 [tasks."test:git"]
 description = "Test Git identity and signing key selection"
 dir = "~"
-run = "bash {{ config_root | quote }}/../git/tests/test.sh"
+run = [
+  "bash {{ config_root | quote }}/../git/tests/test.sh",
+  "python3 -B {{ config_root | quote }}/tests/integration_test.py Identity",
+]
+run_windows = 'python -B "{{ config_root }}/tests/integration_test.py" Identity'
 
 [tasks."test:ssh"]
 description = "Test SSH setup with simulated agents and services"
