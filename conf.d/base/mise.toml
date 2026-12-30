@@ -22,6 +22,7 @@ run = '''
 description = "Test adoption, migration and the dotfiles commands in disposable homes"
 dir = "~"
 run = "bash {{ config_root | quote }}/tests/migration.sh"
+run_windows = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/migration.ps1"'
 
 [tasks."test:git"]
 description = "Test Git identity and signing key selection"

@@ -1,2 +1,7 @@
 [vars]
 platform_loaded = true
+
+# Keeps this fragment loading once miserc.toml no longer enables auto_env.
+[bootstrap.hooks.pre-packages]
+description = "Save the machine purpose and platform discovery"
+run_windows = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/purpose.ps1" migrate "{{ mise_config_dir }}" "{{ mise_bin }}"'
