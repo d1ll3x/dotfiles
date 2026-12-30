@@ -14,12 +14,14 @@ usage() {
 Usage: dotfiles [command] [options]
 
 Commands:
+  preview                  Show what apply would change, without changing anything
   status                   Show the state of this machine and its managed files
   purpose                  Print the saved purpose of this machine
   purpose personal|work    Save a new purpose for this machine
   logs                     Show the summary of the last operation
 
 Options:
+  --purpose personal|work  Use this purpose instead of asking
   --yes                    Run without asking; fails if a conflict needs a decision
   --plain                  Use plain prompts instead of Gum
   -h, --help               Show this help
@@ -313,11 +315,185 @@ need_checkout() {
     die "$(short "$config") does not hold these dotfiles. Run the installer: https://github.com/d1ll3x/dotfiles"
 }
 
+# Run mise on the configuration under review, without writing to the state of
+# this machine. Saved answers are copied, because templates use them.
+inspect() {
+  local directory=$HOME
+  [ "$reviewed" = "$config" ] || directory=$work/empty
+  # Another home or directory must not turn ~/.config/mise into a project.
+  (cd "$directory" && exec env MISE_CONFIG_DIR="$reviewed" MISE_STATE_DIR="$work/state" MISE_AUTO_ENV=1 \
+    MISE_CEILING_PATHS="$work${MISE_CEILING_PATHS:+:$MISE_CEILING_PATHS}" \
+    "$mise" ${environments:+-E "$environments"} "$@" </dev/null 2>"$work/errors") || {
+      cat "$work/errors" >&2
+      return 1
+    }
+}
+
+# Print one setting of a [dotfiles] entry as JSON, or nothing.
+entry_setting() {
+  bare config get --file "$1" "dotfiles.\"$2\".$3" </dev/null 2>/dev/null || true
+}
+
+# Print the first parent below home that would block a file, or redirect it to
+# another place. A link above our own directories, such as ~/.local on another
+# disk, is part of the setup of this machine.
+blocked_parent() {
+  local rest=${1#"$HOME"/} directory=$HOME
+  while [ "${rest#*/}" != "$rest" ]; do
+    directory=$directory/${rest%%/*}
+    rest=${rest#*/}
+    if [ -L "$directory" ]; then
+      case "$config/|$state/|$data/" in
+      "$directory"/* | *"|$directory"/*) ;;
+      *)
+        echo "$directory"
+        return
+        ;;
+      esac
+    elif [ ! -e "$directory" ]; then
+      return
+    elif [ ! -d "$directory" ]; then
+      echo "$directory"
+      return
+    fi
+  done
+}
+
+# Succeed if a link points into the configuration, so that it holds no data.
+is_managed_link() {
+  local value
+  [ -n "$trust_links" ] && value=$(readlink "$1") || return 1
+  case $value in
+  /*) ;;
+  *) value=$(cd "${1%/*}" && pwd -P)/$value ;;
+  esac
+  case $value in "$config"/* | "$config_real"/*) ;; *) return 1 ;; esac
+}
+
+# Record one file as: state, tab, path.
+classify() {
+  local path=$1 mode=$2 mise_state=$3 parent
+  parent=$(blocked_parent "$path") || exit 1
+  if [ -n "$parent" ]; then
+    printf 'conflict\t%s\n' "$parent" >>"$work/files"
+  elif ! exists "$path"; then
+    # A template without output has nothing to create.
+    [ "$mode/$mise_state" = template/applied ] || printf 'create\t%s\n' "$path" >>"$work/files"
+  elif [ "$mode" = symlink ]; then
+    if [ -L "$path" ] && is_managed_link "$path"; then
+      if [ "$path" -ef "$config/$4" ]; then
+        printf 'unchanged\t%s\n' "$path" >>"$work/files"
+      else
+        printf 'update\t%s\n' "$path" >>"$work/files"
+      fi
+    else
+      printf 'conflict\t%s\n' "$path" >>"$work/files"
+    fi
+  elif [ "$mise_state" = applied ]; then
+    printf 'unchanged\t%s\n' "$path" >>"$work/files"
+  elif { [ -L "$path" ] && is_managed_link "$path"; } || grep -qxF -- "$path" "$work/pristine"; then
+    printf 'update\t%s\n' "$path" >>"$work/files"
+  else
+    printf 'conflict\t%s\n' "$path" >>"$work/files"
+  fi
+}
+
+# List every file of the reviewed configuration. mise reports a directory as one
+# entry, so expand it like mise does and compare the count with its dry run.
+list_files() {
+  local target mode mise_state source source_config path relative excludes pattern name count expected
+  inspect dotfiles status --json >"$work/dotfiles.json" || die "mise cannot read the managed files."
+  "$jq" -e '(.files | type == "array" and length > 0) and (.edits // [] | length == 0)' "$work/dotfiles.json" >/dev/null ||
+    die "Unsupported dotfiles configuration: cannot list every file it changes."
+  "$jq" -r '.files[] | [.target, .mode, .state, .origin.source, .origin.config | . // "-"] | @tsv' \
+    "$work/dotfiles.json" >"$work/entries"
+  HOME=$work/empty inspect dotfiles apply --dry-run >"$work/dry-run" || die "mise cannot preview the managed files."
+  cat "$work/errors" >>"$work/dry-run"
+
+  while IFS=$'\t' read -r target mode mise_state source source_config; do
+    case $target/ in */../* | */./* | *//?*) die "Unsupported target: $target" ;; esac
+    case $target$source in *\\*) die "Unsupported file name: $target" ;; esac
+    case $target in
+    "~/"?*) path=$HOME/${target#"~/"} ;;
+    *) die "Unsupported target outside the home directory: $target" ;;
+    esac
+    path=${path%/}
+    case $source in
+    "$reviewed"/*) relative=${source#"$reviewed"/} ;;
+    *) die "Unsupported source outside the configuration: $target" ;;
+    esac
+    exists "$source" || die "Missing source of $target"
+
+    # Such a file belongs to the user once it exists, for example the Git identity.
+    if [ "$(entry_setting "$source_config" "$target" create_if_missing)" = true ] && exists "$path"; then
+      printf '%s\n' "$path" >>"$work/protected"
+      printf 'keep\t%s\n' "$path" >>"$work/files"
+      continue
+    fi
+
+    case $mode in
+    symlink) classify "$path" symlink "$mise_state" "$relative" ;;
+    copy | template)
+      [ -f "$source" ] || die "Unsupported directory in $mode mode: $target"
+      classify "$path" "$mode" "$mise_state" "$relative"
+      ;;
+    symlink-each)
+      [ "$(entry_setting "$source_config" "$target" manifest)" = git ] ||
+        die "Unsupported directory without a Git manifest: $target"
+      set -- .
+      excludes=$(entry_setting "$source_config" "$target" exclude)
+      if [ -n "$excludes" ]; then
+        printf '%s' "$excludes" | "$jq" -r '.[]' >"$work/excludes" || die "Unsupported exclude list of $target"
+        while IFS= read -r pattern; do set -- "$@" ":(exclude)$pattern"; done <"$work/excludes"
+      fi
+      (cd "$source" && git -c core.quotePath=false ls-files -- "$@") >"$work/group" || die "Cannot list the files of $target"
+      count=0
+      while IFS= read -r name; do
+        exists "$source/$name" || continue
+        count=$((count + 1))
+        classify "$path/$name" symlink "$mise_state" "${relative%/}/$name"
+      done <"$work/group"
+      expected=$(awk -v suffix=" into $target " '
+          (at = index($0, suffix)) { rest = substr($0, at + length(suffix)); if (rest ~ /^\([0-9]+ files?\)$/) { gsub(/[^0-9]/, "", rest); print rest } }
+        ' "$work/dry-run")
+      [ "$count" = "$expected" ] || die "Found $count files for $target, but mise deploys ${expected:-an unknown number}. Update this command with the installer."
+      ;;
+    *) die "Unsupported mode $mode of $target" ;;
+    esac
+  done <"$work/entries"
+}
+
+# A conflict on a directory must not take a protected file away with it.
+protect_files() {
+  local path conflict
+  while IFS= read -r path; do
+    while IFS= read -r conflict; do
+      case $path/ in
+      "$conflict"/*) die "$(short "$conflict") holds $(short "$path"), which belongs to you. Move it out of the way yourself, then rerun." ;;
+      esac
+    done <"$work/conflicts"
+  done <"$work/protected"
+}
+
+command_preview() {
+  need_checkout
+  [ -n "$jq" ] || die "jq is required for dotfile inventory preview"
+  resolve_purpose
+  reviewed=$config
+  : >"$work/files"
+  : >"$work/conflicts"
+  : >"$work/protected"
+  : >"$work/pristine"
+  list_files
+  protect_files
+  cat "$work/files"
+}
+
 command_purpose() {
   need_checkout
   if [ -z "$argument" ]; then
     resolve_purpose
-    echo "$purpose ($environments)"
+    echo "$purpose"
     return
   fi
   need_consent_source
@@ -393,10 +569,13 @@ parse_arguments() {
   done
   case $command in
   purpose) [ -z "$argument" ] || valid_purpose "$argument" ;;
-  "" | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
+  "" | preview | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
   *) usage_error "Unknown command: $command" ;;
   esac
-  [ -z "$purpose_option" ] || usage_error "--purpose does not apply here. Use: dotfiles purpose $purpose_option"
+  case $command in
+  preview) ;;
+  *) [ -z "$purpose_option" ] || usage_error "--purpose does not apply here. Use: dotfiles purpose $purpose_option" ;;
+  esac
 }
 
 main() {
@@ -410,12 +589,15 @@ main() {
   config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
   config=${config%/}
   case $config in /*) ;; *) die "The mise configuration directory must be an absolute path" ;; esac
+  config_real=$(cd "$config" 2>/dev/null && pwd -P) || config_real=$config
   state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+  data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
   repository=${DOTFILES_REPO:-d1ll3x/dotfiles}
   tools=$config
   gum=
   purpose=
   environments=
+  trust_links=1
   unset MISE_ENV
   interactive=
   case ${CI:-} in
@@ -431,9 +613,18 @@ main() {
   trap 'exit 143' TERM
   trap 'exit 129' HUP
   work=$(cd "$work" && pwd -P)
+  mkdir "$work/state" "$work/empty"
+  local answers=${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}/vars.toml
+  if [ -f "$answers" ]; then cp "$answers" "$work/state"; fi
   find_mise
   case $command in
   logs) command_logs ;;
+  preview)
+    need_mise
+    find_jq
+    inspect_destination
+    command_preview
+    ;;
   status)
     need_mise
     find_jq
