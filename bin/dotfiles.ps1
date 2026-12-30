@@ -525,6 +525,54 @@ function Get-Effect([string]$Root, [string]$Mode, $File, [bool]$Rendered) {
     'Stale'
 }
 
+# Compare the files that a checkout declares with this machine, changing nothing.
+# $Rendered names the templates that nobody edited since mise rendered them.
+function Get-Review([string]$Root, [string]$Environments, [string]$Selected, [string[]]$Rendered) {
+    $missing = Get-MissingLayer $Root $Environments $Selected
+    if ($missing) { Stop-Operation "mise did not load the $($missing -join ' and ') configuration." }
+
+    $review = @{ Root = $Root; Environments = $Environments; Selected = $Selected; Revision = Get-Revision $Root; Changes = @(); Stale = @(); Conflicts = @() }
+    $entries = @(Get-Entry $Root $Environments)
+    $single = @($entries | Where-Object { $_.mode -cne 'symlink-each' } | ForEach-Object { Get-TargetPath $_ })
+    foreach ($entry in $entries) {
+        if ($entry.state -ceq 'applied') { continue }
+        $groupChanged = $false
+        $windowsCopies = @()
+        foreach ($file in Get-ManagedFile $entry) {
+            if ($file.Directory -and $file.Path -in $single) { continue }
+            $path = Get-Blocker $file.Path
+            $effect = if ($path) { 'Conflicts' } else { Get-Effect $Root $entry.mode $file ($entry.target -in $Rendered) }
+            if (-not $path) { $path = $file.Path }
+            if ($effect) {
+                $groupChanged = $true
+                if ($path -notin $review[$effect]) { $review[$effect] += $path }
+            } elseif ($windows -and $entry.mode -ceq 'symlink-each') {
+                $existingItem = Get-Item -Force -LiteralPath $file.Path -ErrorAction Ignore
+                if ($existingItem -and -not $existingItem.PSIsContainer -and -not (Get-LinkTarget $existingItem)) {
+                    $windowsCopies += $file.Path
+                }
+            }
+        }
+        # On Windows, mise copies symlink-each files and refuses to overwrite any
+        # existing copy in the group when re-applying it, even unchanged ones.
+        if ($groupChanged) {
+            foreach ($copyPath in $windowsCopies) {
+                if ($copyPath -notin $review.Stale) { $review.Stale += $copyPath }
+            }
+        }
+    }
+
+    # Moving a directory must not take along a file that belongs to the user.
+    foreach ($entry in $entries) {
+        $path = Get-TargetPath $entry
+        $parent = $review.Conflicts | Where-Object { $path.StartsWith($_ + [IO.Path]::DirectorySeparatorChar) } | Select-Object -First 1
+        if ($parent -and (Test-Path -LiteralPath $path) -and (Get-Declaration $entry) -match '(?m)^create_if_missing = true$') {
+            Stop-Operation "$(Format-Path $parent) holds $(Format-Path $path), which belongs to you. Move it out of the way yourself, then rerun."
+        }
+    }
+    $review
+}
+
 # The templates that are still as mise rendered them. Try both purposes too: the
 # saved one can be ambiguous, or newer than the last time it was applied.
 function Get-RenderedTarget([string]$HelperRoot) {
@@ -542,6 +590,149 @@ function Write-Paths([string]$Label, [string[]]$Paths) {
     if (-not $Paths) { return }
     Write-Host "  ${Label}: $($Paths.Count)"
     foreach ($path in $Paths) { Write-Host "    $(Format-Path $path)" }
+}
+
+function Write-Review($Review, [switch]$Upgrade) {
+    Write-Heading "Review: $($Review.Selected) machine, $(Get-Platform)"
+    Write-Host "  Configuration: $(Format-Path $config), revision $($Review.Revision.Substring(0, 12))"
+    if (Test-Checkout) {
+        $local = @(Get-Output $git '-C', $config, '--no-optional-locks', 'status', '--porcelain')
+        if ($local) { Write-Host "  Local changes: $($local.Count) files, kept as they are" }
+        $current = Get-Revision $config
+        if ($current -ne $Review.Revision) {
+            Write-Host '  New commits:'
+            Get-Output $git '-C', $Review.Root, 'log', '--no-color', '--format=    %h %s', '--max-count=20', "$current..HEAD" | Out-Host
+        }
+    }
+    Write-Paths 'Files to write' ($Review.Changes + $Review.Stale)
+
+    $state = Get-MiseState $Review.Root $Review.Environments 'bootstrap', 'status'
+    $packages = foreach ($manager in $state.packages.PSObject.Properties) {
+        if (-not $manager.Value.available) { continue }
+        foreach ($package in $manager.Value.packages) {
+            if ($package.desired_state -ne 'absent' -and $package.state -ne 'installed') { "$($manager.Name):$($package.package)" }
+        }
+    }
+    if ($packages) { Write-Host "  Packages to install: $($packages -join ' ')" }
+    $tools = Get-MiseState $Review.Root $Review.Environments 'ls', '--missing'
+    $tools = @($tools.PSObject.Properties | ForEach-Object { $_.Name })
+    if ($tools) { Write-Host "  Tools to install: $($tools -join ' ')" }
+    if ($Upgrade) { Write-Host '  Upgrades: installed packages and tools, within their pins' }
+
+    Write-Paths 'CONFLICTS, existing files that would be replaced' $Review.Conflicts
+    if (-not ($Review.Changes + $Review.Stale + $Review.Conflicts + $packages + $tools)) { Write-Host '  Everything is up to date.' }
+}
+
+function Test-Conflict([string[]]$Paths, [string]$Note) {
+    if ($Paths -and -not $interactive -and -not $ForceDotfiles) {
+        Stop-Operation "Conflicting files. Add -ForceDotfiles to back them up and replace them. $Note"
+    }
+}
+
+function Approve-Review($Review, [switch]$Upgrade, [string]$Note = 'Nothing was changed.') {
+    Write-Review $Review -Upgrade:$Upgrade
+    Test-Conflict $Review.Conflicts $Note
+    if ($Yes) { return }
+    $question = if ($Review.Conflicts) { 'Back up the conflicting files and apply these changes?' } else { 'Apply these changes?' }
+    if (-not (Read-Confirmation $question $Note)) { Stop-Cancelled $Note }
+}
+
+function Test-SameList([string[]]$A, [string[]]$B) {
+    (@($A | Sort-Object -Unique) -join "`n") -ceq (@($B | Sort-Object -Unique) -join "`n")
+}
+
+function Test-SameReview($A, $B) {
+    $A.Revision -ceq $B.Revision -and
+    $A.Environments -ceq $B.Environments -and
+    (Test-SameList $A.Changes $B.Changes) -and
+    (Test-SameList $A.Stale $B.Stale) -and
+    (Test-SameList $A.Conflicts $B.Conflicts)
+}
+
+# Apply the installed checkout, after checking that it is still what was approved.
+function Complete-Apply($Approved, [string[]]$Rendered, [switch]$Upgrade) {
+    $review = Get-Review $config $Approved.Environments $Approved.Selected $Rendered
+    if (-not (Test-SameReview $Approved $review)) {
+        Write-Host 'The configuration changed since the last check.'
+        Approve-Review $review -Upgrade:$Upgrade -Note 'The checkout is updated but not applied. Continue with: dotfiles apply'
+    }
+
+    $moved = @{}
+    $staleMoved = @{}
+    $staleRoot = Get-UniquePath (Join-Path $stateHome "dotfiles/stale-$timestamp")
+    $completed = $false
+    try {
+        foreach ($path in $review.Conflicts) {
+            if (-not (Test-Inside $userHome $path)) { Stop-Operation "Refusing to back up path outside home: $path" }
+            $destination = Join-Path $backups $path.Substring($userHome.Length)
+            if (-not (Test-Inside $backups $destination)) { Stop-Operation "Invalid backup destination for $path" }
+            $null = New-Item -ItemType Directory -Force (Split-Path $destination)
+            Move-Item -LiteralPath $path $destination
+            $moved[$path] = $destination
+            Write-Host "Moved $(Format-Path $path) to $destination"
+            Add-LogLine "Backup: $path moved to $destination"
+        }
+        # Move stale files/links aside so a failed apply can put them back.
+        foreach ($path in $review.Stale) {
+            if (-not (Test-Inside $userHome $path)) { Stop-Operation "Refusing to move stale path outside home: $path" }
+            $destination = Join-Path $staleRoot $path.Substring($userHome.Length)
+            if (-not (Test-Inside $staleRoot $destination)) { Stop-Operation "Invalid holding place for $path" }
+            $null = New-Item -ItemType Directory -Force (Split-Path $destination)
+            Move-Item -LiteralPath $path $destination
+            $staleMoved[$path] = $destination
+        }
+
+        $arguments = '-E', $review.Environments, 'bootstrap', '--yes'
+        if ($Upgrade) { $arguments += '--upgrade' }
+        # mise saves the answers, so ask only once everything is approved.
+        if ($interactive) { $arguments += '--prompt-vars' }
+        Invoke-Mise $arguments
+        $completed = $true
+    } finally {
+        if (-not $completed) {
+            Restore-File $moved
+            Restore-File $staleMoved -Replaceable
+        }
+        # What is left was replaced. Delete the links themselves, never their targets.
+        foreach ($destination in $staleMoved.Values) {
+            $item = Get-Item -Force -LiteralPath $destination -ErrorAction Ignore
+            if ($item) { Remove-Entry $item }
+        }
+        Remove-Tree $staleRoot
+    }
+    Add-LogLine "Applied revision $($review.Revision)"
+    Test-Quickly
+}
+
+# Put back what mise did not replace before it failed.
+function Restore-File($Moved, [switch]$Replaceable) {
+    foreach ($path in $Moved.Keys) {
+        if (Get-Item -Force -LiteralPath $path -ErrorAction Ignore) {
+            if (-not $Replaceable) { Write-Host "The previous $(Format-Path $path) is in $($Moved[$path])" }
+        } else {
+            $null = New-Item -ItemType Directory -Force (Split-Path $path)
+            Move-Item -LiteralPath $Moved[$path] $path
+            Write-Host "Restored $(Format-Path $path)"
+            Add-LogLine "Restored $path"
+        }
+    }
+}
+
+function Invoke-Apply {
+    Start-Log apply
+    $selected = Read-Purpose $config
+    $rendered = @(Get-RenderedTarget $config)
+    $review = Get-Review $config (Select-Environment $config $selected) $selected $rendered
+    Approve-Review $review
+    Save-Purpose $selected
+    Complete-Apply $review $rendered
+}
+
+function Show-Preview {
+    $selected = Read-Purpose $config
+    Write-Review (Get-Review $config (Select-Environment $config $selected) $selected @(Get-RenderedTarget $config))
+    Write-Host ''
+    Write-Host 'Nothing was changed. For every step, run: mise bootstrap --dry-run'
 }
 
 if ($Help -or $Command -cin '--help', 'help' -or -not $Command) {
