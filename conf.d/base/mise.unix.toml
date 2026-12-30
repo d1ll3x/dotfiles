@@ -1,6 +1,10 @@
 [vars]
 platform_loaded = true
 
+[dotfiles."~/.local/bin/dotfiles"]
+source = "../../bin/dotfiles.sh"
+mode = "symlink"
+
 # Keeps this fragment loading once miserc.toml no longer enables auto_env.
 [bootstrap.hooks.pre-packages]
 description = "Save the machine purpose and platform discovery"
