@@ -10,10 +10,18 @@ usage() {
   cat <<'USAGE'
 Usage: install.sh [options]
 
-Inspect platform prerequisites for dotfiles installation.
+Set up this machine with d1ll3x/dotfiles, or repair and update an existing setup.
 
 Options:
+  --purpose personal|work  Purpose of this machine (required with --yes)
+  --yes                    Unattended: never prompt, stop where consent is missing
+  --backup-config          Allow moving an unrelated mise configuration to a backup
+  --force-dotfiles         Allow replacing conflicting files after backing them up
+  --plain                  Plain text prompts and output
   -h, --help               Show this help
+
+Environment:
+  DOTFILES_REPO            Another repository: owner/name or a Git URL
 USAGE
 }
 
@@ -164,22 +172,196 @@ plan_prerequisites() {
   fi
 }
 
-main() {
-  case ${1:-} in
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  "") ;;
-  *) usage_error "Unknown option: $1" ;;
+# Fail before any change if a system package manager cannot get root.
+check_privileges() {
+  case "$brew_step $git_step $mise_step" in
+  *brew.sh* | *pacman* | *apt-get* | *dnf*) ;;
+  *) return 0 ;;
   esac
-  refresh_path
-  detect_platform
-  plan_prerequisites
-  echo "$system ($arch)$wsl: $brew_step $mise_text"
+  [ "$(id -u)" -ne 0 ] || return 0
+  command -v sudo >/dev/null || die "Installing packages needs root, and sudo is missing. Install them as root, then rerun."
+  sudo="sudo"
+  if [ -n "$yes" ]; then
+    sudo -n true 2>/dev/null || die "Installing packages needs a sudo password. Run sudo -v first, or rerun in a terminal without --yes."
+    sudo="sudo -n"
+  fi
 }
 
+fetch() {
+  if command -v curl >/dev/null; then
+    curl -fsSL "$1" -o "$2" || die "Cannot download $1"
+  else
+    wget -qO "$2" "$1" || die "Cannot download $1"
+  fi
+  [ -s "$2" ] || die "Empty download from $1"
+}
+
+install_homebrew() {
+  fetch https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh "$work/homebrew.sh"
+  env ${yes:+NONINTERACTIVE=1} /bin/bash "$work/homebrew.sh"
+}
+
+# shellcheck disable=SC2086 # sudo is empty as root, or a command with options.
+install_git() {
+  case $manager in
+  pacman) $sudo pacman -Syu --needed --noconfirm git ;;
+  apt-get)
+    $sudo apt-get update
+    $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y git curl ca-certificates
+    ;;
+  dnf) $sudo dnf install -y git curl ;;
+  brew) brew install git ;;
+  esac
+}
+
+# shellcheck disable=SC2086 # sudo is empty as root, or a command with options.
+install_mise() {
+  case $mise_owner in
+  pacman) $sudo pacman -Syu --needed --noconfirm mise ;;
+  apt-get)
+    $sudo apt-get update
+    $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade mise
+    ;;
+  dnf) $sudo dnf upgrade -y --refresh mise ;;
+  brew) brew upgrade mise ;;
+  self) MISE_NO_CONFIG=1 mise self-update --yes ;;
+  *)
+    fetch https://mise.run "$work/mise.sh"
+    sh "$work/mise.sh"
+    ;;
+  esac
+}
+
+install_prerequisites() {
+  local version
+  if [ -n "$brew_step" ]; then
+    install_homebrew || die "Installing Homebrew failed. See https://brew.sh"
+    refresh_path
+    command -v brew >/dev/null || die "Homebrew is still missing after the installation. See https://brew.sh"
+  fi
+  if [ -n "$git_step" ]; then
+    install_git || die "Installing Git failed."
+    refresh_path
+    version=$(git_version)
+    version_at_least "${version:-0}" "$min_git" ||
+      die "Git ${version:-is still missing} after the installation, needs $min_git or newer."
+  fi
+  if [ -n "$mise_step" ]; then
+    install_mise || die "Installing mise failed. See https://mise.jdx.dev/installing-mise.html"
+    refresh_path
+    version=$(mise_version)
+    version_at_least "${version:-0}" "$min_mise" ||
+      die "mise ${version:-is still missing} after the installation, needs $min_mise or newer. See https://mise.jdx.dev/installing-mise.html"
+  fi
+}
+
+confirm() {
+  local answer
+  printf '%s [y/N] ' "$1"
+  read -r answer || answer=
+  case $answer in
+  [Yy] | [Yy][Ee][Ss]) ;;
+  *) die "Cancelled. Nothing was changed." 130 ;;
+  esac
+}
+
+parse_arguments() {
+  yes=
+  local purpose=
+  while [ "$#" -gt 0 ]; do
+    case $1 in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --yes) yes=1 ;;
+    --plain | --backup-config | --force-dotfiles) ;;
+    --purpose)
+      [ "$#" -gt 1 ] || usage_error "--purpose needs personal or work"
+      [ -z "$purpose" ] || usage_error "--purpose is given twice"
+      shift
+      purpose=${1:-empty}
+      ;;
+    --purpose=*)
+      [ -z "$purpose" ] || usage_error "--purpose is given twice"
+      purpose=${1#*=}
+      purpose=${purpose:-empty}
+      ;;
+    *) usage_error "Unknown argument: $1" ;;
+    esac
+    shift
+  done
+  case $purpose in
+  personal | work) ;;
+  "") [ -z "$yes" ] || usage_error "--yes needs --purpose personal or --purpose work" ;;
+  *) usage_error "Unknown purpose: $purpose. Choose personal or work." ;;
+  esac
+}
+
+# Clone into the work directory, and export the repository for the dotfiles command.
+get_candidate() {
+  local repo=${DOTFILES_REPO:-d1ll3x/dotfiles} url ref=
+  url=${repo%%\?ref=*}
+  case $repo in *\?ref=*) ref=${repo#*\?ref=} ;; esac
+  if [[ $url =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then url=https://github.com/${url%.git}.git; fi
+  export DOTFILES_REPO="$url${ref:+?ref=$ref}"
+
+  echo "Getting the dotfiles..."
+  if [ -n "$yes" ]; then export GIT_TERMINAL_PROMPT=0; fi
+  git clone --quiet ${ref:+--branch "$ref"} "$url" "$work/dotfiles" || die "Cannot clone the dotfiles repository."
+  [ -f "$work/dotfiles/bin/dotfiles.sh" ] || die "The repository has no bin/dotfiles.sh."
+}
+
+main() {
+  parse_arguments "$@"
+  [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not a directory"
+
+  # When this script arrives on stdin, answers come from the terminal.
+  if [ -z "$yes" ] && [ ! -t 0 ]; then
+    if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
+      exec </dev/tty
+    else
+      usage_error "No terminal for questions. Use --yes with --purpose personal or work."
+    fi
+  fi
+
+  sudo=
+  detect_platform
+  refresh_path
+  plan_prerequisites
+
+  echo "Dotfiles installer"
+  echo "  System: $system$wsl ($arch)"
+  if [ -n "$brew_step" ]; then
+    echo "  Homebrew missing"
+    echo "    Will use: $brew_step"
+  fi
+  echo "  $git_text"
+  [ -z "$git_step" ] || echo "    Will use: $git_step"
+  echo "  $mise_text"
+  [ -z "$mise_step" ] || echo "    Will use: $mise_step"
+
+  work=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-install.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+
+  if [ -n "$brew_step$git_step$mise_step" ]; then
+    check_privileges
+    [ -n "$yes" ] || confirm "Install these requirements?"
+    install_prerequisites
+  fi
+
+  get_candidate
+  local status=0
+  bash "$work/dotfiles/bin/dotfiles.sh" install "$work/dotfiles" "$@" || status=$?
+  exit "$status"
+}
+
+# Bash reads this block completely before running it, also from stdin.
 {
   main "$@"
+  # shellcheck disable=SC2317 # main exits itself.
   exit
 }

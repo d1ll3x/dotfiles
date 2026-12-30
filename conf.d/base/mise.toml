@@ -21,7 +21,10 @@ run = '''
 [tasks."test:base"]
 description = "Test adoption, migration and the dotfiles commands in disposable homes"
 dir = "~"
-run = "bash {{ config_root | quote }}/tests/migration.sh"
+run = [
+  "bash {{ config_root | quote }}/tests/migration.sh",
+  "bash {{ config_root | quote }}/tests/unix.sh",
+]
 run_windows = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/migration.ps1"'
 
 [tasks."test:git"]
