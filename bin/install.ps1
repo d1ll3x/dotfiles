@@ -23,14 +23,19 @@ param(
 & {
     $ErrorActionPreference = 'Stop'
     $minimum = @{ git = '2.34.0'; mise = '2026.12.16' } # Git 2.34 signs with SSH keys
+    $repository = if ($env:DOTFILES_REPO) { $env:DOTFILES_REPO } else { 'https://github.com/d1ll3x/dotfiles.git' }
     $windows = $env:OS -eq 'Windows_NT'
     $userHome = if ($env:MISE_TILDE_HOME) { $env:MISE_TILDE_HOME } elseif ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+    $configHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $userHome '.config' }
+    $config = if ($env:MISE_CONFIG_DIR) { $env:MISE_CONFIG_DIR } else { Join-Path $configHome 'mise' }
     $dataHome = @($env:XDG_DATA_HOME, $env:LOCALAPPDATA, (Join-Path $userHome 'AppData\Local') | Where-Object { $_ })[0]
     $dataDirectory = if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { Join-Path $dataHome 'mise' }
     # The dotfiles command and mise, then the tools that mise installs.
     $commandPaths = (Join-Path $userHome '.local\bin'), (Join-Path $dataDirectory 'shims')
     # Tests point this at a key of their own.
     $environmentKey = if ($env:DOTFILES_ENVIRONMENT_KEY) { $env:DOTFILES_ENVIRONMENT_KEY } else { 'HKCU:\Environment' }
+    $powershell = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' })
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) "dotfiles-$([Guid]::NewGuid())"
     $result = @{ Code = 1 }
 
     function Stop-Setup([string]$Message, [int]$Code = 1) {
@@ -38,15 +43,22 @@ param(
         throw $Message
     }
 
-
     function Get-Usage {
         @'
-Usage: install.ps1 [-Help]
+Usage: install.ps1 [options]
 
-Installer execution is wired in a later stack PR.
+Set up this machine with d1ll3x/dotfiles, or repair and update an existing setup.
 
 Options:
-  -Help            Show this help
+  -Purpose Personal|Work  Purpose of this machine (required with -Yes)
+  -Yes                    Unattended: never prompt, stop where consent is missing
+  -BackupConfig           Allow moving an unrelated mise configuration to a backup
+  -ForceDotfiles          Allow replacing conflicting files after backing them up
+  -Plain                  Plain text prompts and output
+  -Help                   Show this help
+
+Environment:
+  DOTFILES_REPO           Another repository: owner/name or a Git URL
 '@
     }
 
@@ -174,16 +186,111 @@ Options:
         if (-not (Test-ExecutionPolicy)) { Write-Warning 'A policy of your organisation keeps the dotfiles command from running in new sessions.' }
     }
 
+    function Get-Step {
+        if (-not (Test-Tool git)) {
+            $update = Get-UpdateCommand git Git.Git
+            if (-not $update) { $update = Get-WingetCommand $(if (Get-ToolPath git) { 'upgrade' } else { 'install' }) 'Git.Git' }
+            @{ Text = $update -join ' '; Run = { Invoke-Line $step.Line }; Line = $update; Tool = 'git' }
+        }
+        if (-not (Get-ToolPath mise)) {
+            @{ Text = 'Install mise with https://mise.run/powershell'; Run = { Install-Mise }; Tool = 'mise' }
+        } elseif (-not (Test-Tool mise)) {
+            $update = Get-UpdateCommand mise jdx.mise
+            if (-not $update) { $update = 'mise', 'self-update', '--yes' }
+            @{ Text = $update -join ' '; Run = { Invoke-Line $step.Line }; Line = $update; Tool = 'mise' }
+        }
+        $missing = @(Get-MissingUserPath)
+        if ($missing) { @{ Text = "Add to your user PATH: $($missing -join ', ')"; Run = { Add-UserPath $step.Line }; Line = $missing } }
+        if (-not (Test-ExecutionPolicy)) { @{ Text = 'Allow local scripts for your user: Set-ExecutionPolicy RemoteSigned'; Run = { Enable-Script } } }
+    }
+
+    function Get-Architecture {
+        if ($windows -and $env:PROCESSOR_ARCHITECTURE) {
+            switch ($env:PROCESSOR_ARCHITECTURE.ToUpperInvariant()) {
+                'AMD64' { return 'X64' }
+                'ARM64' { return 'Arm64' }
+                default { return $env:PROCESSOR_ARCHITECTURE }
+            }
+        }
+        "$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
+    }
+
+    function Install-Prerequisite {
+        $architecture = Get-Architecture
+        if ($architecture -notin 'X64', 'Arm64') { Stop-Setup "$architecture is not supported: mise needs x64 or Arm64." }
+        $steps = @(Get-Step)
+
+        Write-Host 'Dotfiles setup'
+        Write-Host "  System         $(if ($windows) { 'Windows' } else { [Runtime.InteropServices.RuntimeInformation]::OSDescription }) $architecture, PowerShell $($PSVersionTable.PSVersion)"
+        Write-Host "  Repository     $($repository -replace '://[^/@]*@', '://')"
+        Write-Host "  Configuration  $config"
+        foreach ($name in 'git', 'mise') {
+            $version = Get-ToolVersion $name
+            if (-not $version) { $version = 'missing' }
+            $need = if (-not (Test-Tool $name)) { ", needs $($minimum[$name]) or newer" }
+            Write-Host "  $($name.PadRight(14)) $version$need"
+        }
+        if (-not $steps) { return }
+        Write-Host '  First:'
+        foreach ($step in $steps) { Write-Host "    - $($step.Text)" }
+        if (-not $Yes -and (Read-Host 'Continue? [y/N]') -notmatch '^\s*(y|yes)\s*$') { Stop-Setup 'Cancelled. Nothing was changed.' 130 }
+
+        foreach ($step in $steps) {
+            & $step.Run
+            if (-not $step.Tool) { continue }
+            Update-ProcessPath
+            if (-not (Test-Tool $step.Tool)) {
+                Stop-Setup "$($step.Tool) is still $(if (Get-ToolPath $step.Tool) { 'too old' } else { 'missing' }). Open a new terminal, check $($step.Tool) --version, then run the installer again."
+            }
+        }
+    }
+
+    function Install-Dotfiles {
+        $candidate = Join-Path $temporary 'repository'
+        $address = if ($repository -match '^[\w.-]+/[\w.-]+$') { "https://github.com/$repository.git" } else { $repository }
+        $git = Get-ToolPath git
+        $previous = $env:GIT_TERMINAL_PROMPT, $env:GCM_INTERACTIVE, $env:GIT_SSH_COMMAND
+        try {
+            if ($Yes) {
+                # An unattended run must not wait for a password. ssh asks on the console.
+                $ssh = if ($env:GIT_SSH_COMMAND) { $env:GIT_SSH_COMMAND } else { & $git config --global core.sshCommand }
+                $env:GIT_TERMINAL_PROMPT = '0'
+                $env:GCM_INTERACTIVE = 'never'
+                $env:GIT_SSH_COMMAND = "$(if ($ssh) { $ssh } else { 'ssh' }) -o BatchMode=yes"
+                $null | & $git clone --quiet $address $candidate
+            } else {
+                & $git clone --quiet $address $candidate
+            }
+        } finally {
+            Restore-Variable 'GIT_TERMINAL_PROMPT', 'GCM_INTERACTIVE', 'GIT_SSH_COMMAND' $previous
+        }
+        if ($LASTEXITCODE -ne 0) { Stop-Setup 'Cannot clone the repository. Check the message above and your network.' }
+
+        $options = @('-Candidate', $candidate)
+        if ($Purpose) { $options += '-Purpose', $Purpose }
+        foreach ($name in 'Yes', 'Plain', 'BackupConfig', 'ForceDotfiles') {
+            if (Get-Variable $name -ValueOnly) { $options += "-$name" }
+        }
+        & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $candidate 'bin/dotfiles.ps1') install @options
+        if ($LASTEXITCODE -ne 0) { Stop-Setup 'Setup did not finish. Run the installer again to continue.' $LASTEXITCODE }
+    }
+
     if ($Help) {
         Get-Usage
         return
     }
     try {
         Test-Option
-        Stop-Setup 'Installer execution is not wired yet.' 2
+        $null = New-Item -ItemType Directory $temporary
+        Update-ProcessPath
+        Install-Prerequisite
+        Install-Dotfiles
     } catch {
+        # exit would close the window of someone who piped this script to iex.
         if (-not $PSCommandPath) { throw }
         [Console]::Error.WriteLine("dotfiles: $_")
         exit $result.Code
+    } finally {
+        if (Test-Path -LiteralPath $temporary) { Remove-Item -Recurse -Force -LiteralPath $temporary }
     }
 }
