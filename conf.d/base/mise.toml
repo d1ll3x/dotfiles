@@ -25,7 +25,10 @@ run = [
   "bash {{ config_root | quote }}/tests/migration.sh",
   "bash {{ config_root | quote }}/tests/unix.sh",
 ]
-run_windows = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/migration.ps1"'
+run_windows = [
+  'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/migration.ps1"',
+  'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/tests/windows.ps1"',
+]
 
 [tasks."test:git"]
 description = "Test Git identity and signing key selection"
