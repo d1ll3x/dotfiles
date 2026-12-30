@@ -32,10 +32,13 @@ $powershell = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'p
 $utf8 = New-Object Text.UTF8Encoding $false
 # The same version as conf.d/cli-tools, for a machine that does not have it yet.
 $gumTool = 'gum@2.0.2'
+$purposes = 'personal', 'work'
 $cancelled = 130
 $interactive = -not ($Yes -or $env:CI -notin $null, '', '0', 'false' -or [Console]::IsInputRedirected -or [Console]::IsOutputRedirected)
 $gum = $null
 $logFile = $null
+# Whether our checkout was here before this run. Without it, no file is ours.
+$script:managed = $false
 $environment = @{}
 $saved = @{}
 
@@ -343,6 +346,203 @@ function New-UpdateCandidate {
 }
 
 function Get-Revision([string]$Root) { Get-Output $git '-C', $Root, 'rev-parse', 'HEAD' }
+
+# Ask mise about a checkout, with the saved environments by default. A separate
+# state directory keeps mise from recording anything about the question.
+function Get-MiseState([string]$Root, [string]$Environments, [string[]]$Arguments) {
+    if ($Environments) { $Arguments = @('-E', $Environments) + $Arguments }
+    Set-Environment MISE_CONFIG_DIR $Root
+    Set-Environment MISE_STATE_DIR $questionState
+    $moved = $Root -cne $config
+    if ($moved) {
+        # Another directory keeps ~/.config/mise from loading as a project config.
+        $ceiling = if ($env:MISE_CEILING_PATHS) { "$questionState$([IO.Path]::PathSeparator)$($env:MISE_CEILING_PATHS)" } else { $questionState }
+        Set-Environment MISE_CEILING_PATHS $ceiling
+        Push-Location -LiteralPath $questionEmpty
+    }
+    try {
+        (Get-Output $mise ($Arguments + '--json')) -join "`n" | ConvertFrom-Json
+    } finally {
+        if ($moved) {
+            Pop-Location
+            Reset-Environment MISE_CEILING_PATHS
+        }
+        Set-Environment MISE_CONFIG_DIR $config
+        Reset-Environment MISE_STATE_DIR
+    }
+}
+
+# Name the platform and purpose layers that exist but were not loaded.
+function Get-MissingLayer([string]$Root, [string]$Environments, [string]$Selected) {
+    $loaded = @(Get-MiseState $Root $Environments 'config', 'ls' | ForEach-Object { $_ } | ForEach-Object { $_.path.Replace('\', '/') })
+    foreach ($layer in $(if ($windows) { 'windows' } else { 'unix' }), $Selected) {
+        foreach ($module in Get-ChildItem -Directory (Join-Path $Root 'conf.d')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $module.FullName "mise.$layer.toml"))) { continue }
+            $name = "/conf.d/$($module.Name)/mise.$layer.toml"
+            if (-not ($loaded | Where-Object { $_.EndsWith($name) })) { $layer; break }
+        }
+    }
+}
+
+# The [dotfiles] entries of a checkout.
+function Get-Entry([string]$Root, [string]$Environments) {
+    $state = Get-MiseState $Root $Environments 'dot', 'ls'
+    # Anything unknown here could change a file that this script did not check.
+    if (-not $state -or -not $state.PSObject.Properties['files']) { Stop-Operation 'mise did not list the managed files.' }
+    if ($state.edits) { Stop-Operation 'Cannot check [dotfiles] entries that edit part of a file.' }
+    foreach ($entry in $state.files) {
+        if ($entry.mode -cnotin 'copy', 'template', 'symlink', 'symlink-each' -or $entry.target -notmatch '^~[\\/].' -or
+            $entry.state -cnotin 'applied', 'missing', 'differs') {
+            Stop-Operation "Cannot check $($entry.target): mode $($entry.mode), state $($entry.state)."
+        }
+        $entry
+    }
+}
+
+function Test-Inside([string]$Parent, [string]$Child) {
+    $prefix = [IO.Path]::GetFullPath($Parent).TrimEnd('/', '\') + [IO.Path]::DirectorySeparatorChar
+    $full = [IO.Path]::GetFullPath($Child).TrimEnd('/', '\')
+    if ($windows) { $full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) } else { $full.StartsWith($prefix, [StringComparison]::Ordinal) }
+}
+
+function Get-TargetPath($Entry) {
+    $relative = $Entry.target.Substring(2) -replace '[\\/]+$', ''
+    if (-not $relative -or $Entry.target -match '(^|[\\/])(\.\.?)(?=[\\/]|$)' -or $Entry.target -match '[\\/]{2}') {
+        Stop-Operation "Unsupported target outside the home directory: $($Entry.target)"
+    }
+    $resolved = [IO.Path]::GetFullPath((Join-Path $userHome $relative)).TrimEnd('/', '\')
+    if (-not (Test-Inside $userHome $resolved)) {
+        Stop-Operation "Target $($Entry.target) resolves outside the home directory."
+    }
+    $resolved
+}
+
+# Match like mise: a pattern without a slash matches a name at any depth.
+function Test-Excluded([string]$File, [string[]]$Patterns) {
+    foreach ($pattern in $Patterns) {
+        if ($pattern -match '[\[\]{}!\\]') { Stop-Operation "Cannot check the exclude pattern $pattern." }
+        $regex = [regex]::Escape($pattern.Trim('/')) -replace '\\\*\\\*', '.*' -replace '(?<!\.)\\\*', '[^/]*' -replace '\\\?', '[^/]'
+        $start = if ($pattern.Trim('/').Contains('/')) { '^' } else { '(^|/)' }
+        if ($File -cmatch "$start$regex(/|$)") { return $true }
+    }
+    $false
+}
+
+function Get-Declaration($Entry) {
+    (Get-Output $mise 'config', 'get', '-f', $Entry.origin.config, "dotfiles.'$($Entry.target)'") -join "`n"
+}
+
+# List the files that an entry deploys, each with its source in the repository.
+function Get-ManagedFile($Entry) {
+    $path = Get-TargetPath $Entry
+    $source = ($Entry.origin.source -replace '^\\\\\?\\', '').TrimEnd('/', '\')
+    if ($Entry.mode -cne 'symlink-each') {
+        if ($Entry.mode -cne 'symlink' -and (Test-Path -LiteralPath $source -PathType Container)) {
+            Stop-Operation "Cannot check $($Entry.target): $($Entry.mode) of a directory."
+        }
+        $prefix = Get-Output $git '-C', (Split-Path $source), 'rev-parse', '--show-prefix'
+        return @{ Path = $path; Source = "$prefix$(Split-Path -Leaf $source)" }
+    }
+
+    # mise reports a directory as one entry and leaves out its exclude list.
+    $declaration = Get-Declaration $Entry
+    if ($declaration -notmatch '(?m)^manifest = "git"$') { Stop-Operation "Cannot check $($Entry.target) without manifest = `"git`"." }
+    $patterns = if ($declaration -match '(?ms)^exclude = (\[.*?\])$') { $Matches[1] | ConvertFrom-Json }
+    $prefix = Get-Output $git '-C', $source, 'rev-parse', '--show-prefix'
+    foreach ($file in Get-Output $git '-C', $source, '-c', 'core.quotePath=false', 'ls-files') {
+        if (Test-Excluded $file $patterns) { continue }
+        $childPath = [IO.Path]::GetFullPath((Join-Path $path $file))
+        if (-not (Test-Inside $path $childPath)) { Stop-Operation "Target $file resolves outside $($Entry.target)." }
+        @{ Path = $childPath; Source = "$prefix$file"; Directory = $path }
+    }
+}
+
+function Get-LinkTarget($Item) {
+    if ($Item.LinkType -notin 'SymbolicLink', 'Junction') { return }
+    $target = @($Item.Target)[0] -replace '^\\\\\?\\', ''
+    [IO.Path]::GetFullPath([IO.Path]::Combine((Split-Path $Item.FullName), $target))
+}
+
+# Find the parent that is in the way of $Path: a file, or a link that redirects
+# writes outside the expected tree. Links above our own directories stay intact.
+function Get-Blocker([string]$Path) {
+    $parents = @()
+    for ($parent = Split-Path $Path; $parent.Length -gt $userHome.Length; $parent = Split-Path $parent) { $parents = @($parent) + $parents }
+    foreach ($parent in $parents) {
+        $item = Get-Item -Force -LiteralPath $parent -ErrorAction Ignore
+        if (-not $item) { return }
+        if (Get-LinkTarget $item) {
+            $owned = @($config, $stateHome, $dataHome) | Where-Object { Test-Inside $parent $_ }
+            if (-not $owned) { return $parent }
+        } elseif (-not (Test-Path -LiteralPath $parent -PathType Container)) {
+            return $parent
+        }
+    }
+}
+
+# Succeed if $Blob matches the current checkout or a historical version of $SourcePath.
+function Test-KnownSourceBlob([string]$Root, [string]$SourcePath, [string]$Blob) {
+    $currentFile = Join-Path $config $SourcePath
+    if ((Test-Path -LiteralPath $currentFile -PathType Leaf) -and
+        $Blob -ceq (Get-Output $git '-C', $Root, 'hash-object', "--path=$SourcePath", '--', $currentFile)) {
+        return $true
+    }
+    # Include versions that a merge dropped: those may have been deployed too.
+    $history = Get-Output $git '-C', $Root, '--literal-pathspecs', 'log', '--all', '--full-history', '-m', '--no-color', '--format=', '--raw', '--no-abbrev', '--', $SourcePath
+    foreach ($line in $history) {
+        if ($line -match '^:\d+\s+\d+\s+([0-9a-f]{40,64})\s+([0-9a-f]{40,64})\s+') {
+            if ($Matches[1] -ceq $Blob -or $Matches[2] -ceq $Blob) { return $true }
+        }
+    }
+    $false
+}
+
+# Tell what deploying a file replaces. Nothing is returned if it is in place.
+#   Changes    nothing, or an unchanged earlier version
+#   Stale      the same, but mise refuses to replace it by itself
+#   Conflicts  something that exists only on this machine
+function Get-Effect([string]$Root, [string]$Mode, $File, [bool]$Rendered) {
+    $item = Get-Item -Force -LiteralPath $File.Path -ErrorAction Ignore
+    if (-not $item) { return 'Changes' }
+
+    $linked = $Mode -clike 'symlink*'
+    $link = Get-LinkTarget $item
+    if ($link) {
+        if ($managed -and $linked -and $link -eq [IO.Path]::GetFullPath((Join-Path $config $File.Source))) { return }
+        if ($managed -and (Test-Inside $config $link)) { return 'Stale' }
+        return 'Conflicts'
+    }
+    if ($item.PSIsContainer) { return 'Conflicts' }
+    if ($Rendered) { return 'Changes' }
+
+    # mise copies files on Windows where it links them elsewhere, and does not
+    # recognise its own older copies.
+    $blob = Get-Output $git '-C', $Root, 'hash-object', "--path=$($File.Source)", '--', $File.Path
+    $source = Join-Path $Root $File.Source
+    if ($windows -and $linked -and $blob -ceq (Get-Output $git '-C', $Root, 'hash-object', "--path=$($File.Source)", '--', $source)) { return }
+    if (-not $managed -or -not (Test-KnownSourceBlob $Root $File.Source $blob)) { return 'Conflicts' }
+    if (-not $linked) { return 'Changes' }
+    'Stale'
+}
+
+# The templates that are still as mise rendered them. Try both purposes too: the
+# saved one can be ambiguous, or newer than the last time it was applied.
+function Get-RenderedTarget([string]$HelperRoot) {
+    $null = Get-SavedPurpose $HelperRoot
+    $environments = @(if ($saved.Status -ne 4) { '' }) + @($purposes | ForEach-Object { Select-Environment $HelperRoot $_ })
+    $entries = foreach ($name in $environments) { Get-Entry $config $name }
+    $entries | Where-Object { $_.mode -ceq 'template' -and $_.state -ceq 'applied' } | ForEach-Object { $_.target } | Select-Object -Unique
+}
+
+function Format-Path([string]$Path) {
+    if ($Path.StartsWith($userHome + [IO.Path]::DirectorySeparatorChar)) { '~' + $Path.Substring($userHome.Length) } else { $Path }
+}
+
+function Write-Paths([string]$Label, [string[]]$Paths) {
+    if (-not $Paths) { return }
+    Write-Host "  ${Label}: $($Paths.Count)"
+    foreach ($path in $Paths) { Write-Host "    $(Format-Path $path)" }
+}
 
 if ($Help -or $Command -cin '--help', 'help' -or -not $Command) {
     Get-Usage
