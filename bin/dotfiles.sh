@@ -7,12 +7,14 @@ set -euo pipefail
 min_mise=2026.12.16
 # The same versions as conf.d/cli-tools, for machines that do not have them yet.
 gum_version=2.0.2
+jq_version=1.8.2
 
 usage() {
   cat <<'USAGE'
 Usage: dotfiles [command] [options]
 
 Commands:
+  status                   Show the state of this machine and its managed files
   purpose                  Print the saved purpose of this machine
   purpose personal|work    Save a new purpose for this machine
   logs                     Show the summary of the last operation
@@ -25,18 +27,69 @@ USAGE
 }
 
 die() {
-  echo "dotfiles: $1" >&2
+  echo "ERROR: $1" >&2
+  log "Error: $1"
   exit "${2:-1}"
 }
 
 usage_error() {
-  echo "dotfiles: $1" >&2
+  echo "ERROR: $1" >&2
+  echo "See dotfiles --help." >&2
   exit 2
 }
 
 cancelled() {
   echo "Cancelled. ${1:-Nothing was changed.}" >&2
+  log "Cancelled by the user"
   exit 130
+}
+
+# Show a path below the home directory with a tilde.
+short() {
+  case $1 in
+  "$HOME"/*) printf '~/%s\n' "${1#"$HOME"/}" ;;
+  *) printf '%s\n' "$1" ;;
+  esac
+}
+
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+
+log_start() {
+  log_file=$state/last-run.log
+  mkdir -p "$state"
+  # A new file, so that a reader keeps the previous summary.
+  rm -f "$log_file"
+  (umask 077 && : >"$log_file")
+  {
+    echo "Operation: $1"
+    echo "Started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "System: $(platform)"
+  } >>"$log_file"
+}
+
+log() {
+  [ -n "$log_file" ] || return 0
+  printf '%s  %s\n' "$(date -u +%H:%M:%SZ)" "$1" >>"$log_file"
+}
+
+# shellcheck disable=SC2329 # The exit trap.
+finish() {
+  local status=$?
+  trap - EXIT
+  trap '' INT TERM HUP
+  set +e
+  if [ -n "$log_file" ]; then
+    {
+      case $status in
+      0) echo "Result: completed" ;;
+      129 | 130 | 143) echo "Result: stopped before it completed" ;;
+      *) echo "Result: failed with status $status" ;;
+      esac
+      echo "Finished: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } >>"$log_file"
+  fi
+  [ -z "$work" ] || rm -rf "$work"
+  exit "$status"
 }
 
 # Sets gum for prompts, or leaves it empty for plain ones. Downloads it only
@@ -166,6 +219,24 @@ need_mise() {
     die "mise $mise_version is too old, needs $min_mise. Update it with your package manager or mise self-update."
 }
 
+# Sets jq. Commands that only read leave it empty rather than download it.
+find_jq() {
+  if jq=$(bare where "jq@$jq_version" 2>/dev/null) && [ -x "$jq/jq" ]; then
+    jq=$jq/jq
+  elif ! jq=$(command -v jq) || ! "$jq" -n 1 >/dev/null 2>&1; then
+    jq=
+    [ "${1:-}" = install ] || return 0
+    # Not into the data directory: nothing is approved yet.
+    jq=$(MISE_DATA_DIR=$work/data bare exec "jq@$jq_version" -- sh -c 'command -v jq') ||
+      die "jq is missing and cannot be downloaded."
+  fi
+}
+
+# Run mise as a new shell would, with only what is saved on this machine.
+fresh() {
+  (cd "$HOME" && exec env -u MISE_AUTO_ENV "$mise" "$@")
+}
+
 purpose_tool() {
   PATH=${mise%/*}:$PATH MISE_CONFIG_DIR=$config bash "$tools/conf.d/base/purpose.sh" "$@"
 }
@@ -196,19 +267,80 @@ select_environments() {
   fi
 }
 
+# Reduce the forms of a repository address to one, without credentials.
+repository_id() {
+  local url=${1%%\?ref=*}
+  url=${url%/}
+  url=${url%.git}
+  case $url in
+  file://*) url=${url#file://} ;;
+  *://*)
+    url=${url#*://}
+    case ${url%%/*} in *@*) url=${url#*@} ;; esac
+    ;;
+  gh:*) url=github.com/${url#gh:} ;;
+  /* | .*) ;;
+  *@*:*)
+    url=${url#*@}
+    url=${url%%:*}/${url#*:}
+    ;;
+  */*) url=github.com/$url ;;
+  esac
+  case $url in
+  [Gg][Ii][Tt][Hh][Uu][Bb].[Cc][Oo][Mm]/*) url=$(printf '%s' "$url" | tr '[:upper:]' '[:lower:]') ;;
+  esac
+  printf '%s\n' "$url"
+}
+
+# Sets destination: empty, checkout (of our repository) or unrelated.
+inspect_destination() {
+  local top origin
+  destination=unrelated
+  if ! exists "$config" || { [ -d "$config" ] && [ -z "$(ls -A "$config")" ]; }; then
+    destination=empty
+    return
+  fi
+  top=$(git -C "$config" rev-parse --show-toplevel 2>/dev/null) || return 0
+  [ "$top" = "$(cd "$config" && pwd -P)" ] || return 0
+  # The raw value: git remote get-url applies insteadOf rules.
+  origin=$(git -C "$config" config --get remote.origin.url) || return 0
+  [ "$(repository_id "$origin")" = "$(repository_id "$repository")" ] || return 0
+  destination=checkout
+}
+
+need_checkout() {
+  [ -f "$config/conf.d/base/purpose.sh" ] ||
+    die "$(short "$config") does not hold these dotfiles. Run the installer: https://github.com/d1ll3x/dotfiles"
+}
+
 command_purpose() {
+  need_checkout
   if [ -z "$argument" ]; then
     resolve_purpose
-    heading "Dotfiles: $(platform), $purpose"
     echo "$purpose ($environments)"
     return
   fi
   need_consent_source
   if confirm "Change purpose to $argument?"; then
+    log_start "purpose"
     purpose=$argument
     select_environments
     purpose_tool save "$purpose"
+    log "Purpose: $purpose"
   fi
+}
+
+command_status() {
+  local status=0
+  need_checkout
+  heading "$(platform)"
+  purpose=$(purpose_tool read 2>/dev/null) || purpose="not saved"
+  echo "Purpose: $purpose"
+  echo "Configuration: $(short "$config")"
+  git -C "$config" --no-optional-locks status --short --branch 2>/dev/null || true
+  echo
+  fresh bootstrap status || status=$?
+  return "$status"
 }
 
 command_logs() {
@@ -261,7 +393,7 @@ parse_arguments() {
   done
   case $command in
   purpose) [ -z "$argument" ] || valid_purpose "$argument" ;;
-  "" | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
+  "" | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
   *) usage_error "Unknown command: $command" ;;
   esac
   [ -z "$purpose_option" ] || usage_error "--purpose does not apply here. Use: dotfiles purpose $purpose_option"
@@ -271,14 +403,16 @@ main() {
   plain=
   yes=
   purpose_option=
+  log_file=
+  work=
   parse_arguments "$@"
   [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not a directory"
   config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
   config=${config%/}
   case $config in /*) ;; *) die "The mise configuration directory must be an absolute path" ;; esac
   state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+  repository=${DOTFILES_REPO:-d1ll3x/dotfiles}
   tools=$config
-  destination=checkout
   gum=
   purpose=
   environments=
@@ -291,11 +425,26 @@ main() {
     usage
     exit 0
   fi
+  work=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles.XXXXXX")
+  trap finish EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  work=$(cd "$work" && pwd -P)
   find_mise
   case $command in
   logs) command_logs ;;
+  status)
+    need_mise
+    find_jq
+    inspect_destination
+    find_gum
+    command_status
+    ;;
   purpose)
     need_mise
+    find_jq
+    inspect_destination
     find_gum
     command_purpose
     ;;
