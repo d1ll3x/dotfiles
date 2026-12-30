@@ -19,6 +19,7 @@ Commands:
   upgrade                  Update, and upgrade packages and tools within their pins
   preview                  Show what apply would change, without changing anything
   status                   Show the state of this machine and its managed files
+  doctor                   Check the setup and explain how to fix it
   purpose                  Print the saved purpose of this machine
   purpose personal|work    Change the purpose, then offer to apply it
   logs                     Show the summary of the last operation
@@ -757,6 +758,107 @@ approve_staged() {
   approve "The checkout is updated but not applied. Continue with: $(retry_command)"
 }
 
+check() {
+  local result=$1 text=$2 fix=${3:-}
+  case $result in
+  ok) [ -n "$quiet" ] || echo "OK        $text" ;;
+  failed)
+    failures=$((failures + 1))
+    echo "FAILED    $text"
+    log "Check failed: $text"
+    ;;
+  optional) echo "OPTIONAL  $text" ;;
+  esac
+  if [ "$result" != ok ] && [ -n "$fix" ]; then echo "          $fix"; fi
+}
+
+check_mise() {
+  if [ -z "$mise" ]; then
+    check failed "mise is missing" "Run the installer again."
+  elif version_at_least "${mise_version:-0}" "$min_mise"; then
+    check ok "mise $mise_version"
+  else
+    check failed "mise $mise_version is older than $min_mise" "Update it with your package manager or mise self-update."
+  fi
+}
+
+# Uses only what is saved, like a new shell. Fails if the rest cannot work.
+check_configuration() {
+  local name saved layer missing=
+  if ! saved=$(purpose_tool read 2>/dev/null); then
+    check failed "No single purpose is saved" "Run: dotfiles purpose personal, or dotfiles purpose work"
+    return 1
+  fi
+  check ok "Purpose: $saved"
+
+  if ! fresh config ls --json >"$work/fresh.json" 2>"$work/errors" </dev/null; then
+    check failed "mise cannot load its configuration" "Run: mise config ls"
+    return 1
+  fi
+  for layer in mise.toml mise.unix.toml "mise.$saved.toml"; do
+    name=$(cd "$config" && ls -d conf.d/*/"$layer" 2>/dev/null) || true
+    [ -n "$name" ] || continue
+    grep -F "\"$config/conf.d/" "$work/fresh.json" | grep -qF "/$layer\"" || missing="$missing $layer"
+  done
+  if [ -n "$missing" ]; then
+    check failed "New shells do not load:$missing" "Run: dotfiles purpose $saved, then dotfiles apply"
+    return 1
+  fi
+  check ok "Platform and purpose configuration loaded"
+}
+
+check_state() {
+  local list
+  if ! list=$(fresh ls --missing 2>/dev/null </dev/null | awk '{ print $1 }' | paste -sd ' ' -); then
+    check failed "Cannot list the tools" "Run: mise ls --missing"
+  elif [ -n "$list" ]; then
+    check failed "Missing tools: $list" "Run: dotfiles apply"
+  else
+    check ok "All tools are installed"
+  fi
+
+  if ! fresh dotfiles status --json >"$work/fresh.json" 2>/dev/null </dev/null; then
+    check failed "Cannot check the managed files" "Run: mise dotfiles status"
+  elif fresh dotfiles status --missing >/dev/null 2>&1 </dev/null; then
+    check ok "Managed files are in place"
+  else
+    list=
+    if [ -n "$jq" ]; then
+      list=": $("$jq" -r '[.files[] | select(.state != "applied") | .target] | join(" ")' "$work/fresh.json")"
+    fi
+    check failed "Managed files differ$list" "Compare with mise dotfiles diff, then run: dotfiles apply"
+  fi
+}
+
+check_git() {
+  local key
+  if [ -n "$(cd "$HOME" && git config user.name)" ] && [ -n "$(cd "$HOME" && git config user.email)" ]; then
+    check ok "Git identity is set"
+  else
+    check optional "No Git identity" "Run dotfiles apply in a terminal, or set user.name and user.email in ~/.config/git/config.local"
+  fi
+  [ "$(cd "$HOME" && git config --bool commit.gpgsign)" = true ] || return 0
+  key=$(cd "$HOME" && git config --type=path user.signingkey) || key=
+  case $key in
+  "") check optional "No Git signing key, but commits are signed by default" "Set user.signingkey in ~/.config/git/config.local" ;;
+  /*)
+    if [ -e "$key" ]; then
+      check ok "Git signing key is set"
+    else
+      check failed "The Git signing key file is missing" "Set user.signingkey in ~/.config/git/config.local"
+    fi
+    ;;
+  *) check ok "Git signing key is set" ;;
+  esac
+}
+
+check_path() {
+  case ":$PATH:" in
+  *":$HOME/.local/bin:"*) check ok "$(short "$HOME/.local/bin") is on PATH" ;;
+  *) check optional "$(short "$HOME/.local/bin") is not on PATH in this shell" "Open a new shell to use the dotfiles command." ;;
+  esac
+}
+
 quick_checks() { :; }
 
 command_install() {
@@ -900,6 +1002,21 @@ command_status() {
   return "$status"
 }
 
+command_doctor() {
+  failures=0
+  check_mise
+  if check_configuration; then
+    check_state
+  fi
+  check_git
+  check_path
+  if [ "$failures" -gt 0 ]; then
+    echo "$failures problem(s) found."
+    exit 1
+  fi
+  echo "No problems found."
+}
+
 command_logs() {
   if [ -f "$state/last-run.log" ]; then
     cat "$state/last-run.log"
@@ -914,6 +1031,7 @@ run_command() {
     command_logs
     return
     ;;
+  doctor) ;;
   *) need_mise ;;
   esac
   case $1$argument in
@@ -934,8 +1052,8 @@ run_command() {
     ;;
   preview) command_preview ;;
   status) command_status ;;
+  doctor) command_doctor ;;
   purpose) command_purpose ;;
-  doctor) die "Not implemented yet: doctor" ;;
   esac
 }
 
@@ -1023,6 +1141,7 @@ main() {
   approved_id=
   backup=
   upgrade=
+  quiet=
   trust_links=1
   unset MISE_ENV
   interactive=
