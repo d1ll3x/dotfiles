@@ -14,16 +14,18 @@ usage() {
 Usage: dotfiles [command] [options]
 
 Commands:
+  apply                    Apply the local configuration
   preview                  Show what apply would change, without changing anything
   status                   Show the state of this machine and its managed files
   purpose                  Print the saved purpose of this machine
-  purpose personal|work    Save a new purpose for this machine
+  purpose personal|work    Change the purpose, then offer to apply it
   logs                     Show the summary of the last operation
 
 Options:
   --purpose personal|work  Use this purpose instead of asking
   --yes                    Run without asking; fails if a conflict needs a decision
   --plain                  Use plain prompts instead of Gum
+  --force-dotfiles         Replace conflicting files after backing them up
   -h, --help               Show this help
 USAGE
 }
@@ -80,6 +82,7 @@ finish() {
   trap - EXIT
   trap '' INT TERM HUP
   set +e
+  [ "$status" -eq 0 ] || restore_files
   if [ -n "$log_file" ]; then
     {
       case $status in
@@ -232,6 +235,11 @@ find_jq() {
     jq=$(MISE_DATA_DIR=$work/data bare exec "jq@$jq_version" -- sh -c 'command -v jq') ||
       die "jq is missing and cannot be downloaded."
   fi
+}
+
+# Run mise on the real configuration, from home, with the selected environments.
+live() {
+  (cd "$HOME" && exec env MISE_AUTO_ENV=1 "$mise" ${environments:+-E "$environments"} "$@")
 }
 
 # Run mise as a new shell would, with only what is saved on this machine.
@@ -508,6 +516,13 @@ review() {
 
   revision=$(git -C "$reviewed" rev-parse HEAD 2>/dev/null) || revision=unknown
   git -C "$reviewed" status --porcelain >"$work/changes" 2>/dev/null || : >"$work/changes"
+  review_id=$(
+    {
+      echo "$revision $environments"
+      git -C "$reviewed" diff HEAD 2>/dev/null || true
+      cat "$work/changes" "$work/layers" "$work/files"
+    } | git hash-object --stdin
+  )
 }
 
 count_files() { grep -c "^$1	" "$work/files" || true; }
@@ -554,6 +569,78 @@ print_review() {
   fi
 }
 
+# Show the review and get consent for exactly this state. A state that was
+# already approved passes, a changed one is shown again.
+approve() {
+  local question="Apply these changes?" note=${1:-}
+  if [ "$review_id" = "$approved_id" ]; then return; fi
+  if [ -n "$approved_id" ]; then echo "The configuration changed since the last check."; fi
+  print_review
+  if [ -s "$work/conflicts" ] && [ -z "$interactive$force" ]; then
+    die "Conflicting files. Add --force-dotfiles to back them up and replace them. ${note:-Nothing was changed.}"
+  fi
+  check_privileges
+  if [ -n "$interactive" ]; then
+    if [ -s "$work/conflicts" ]; then question="Back up the conflicting files and apply these changes?"; fi
+    confirm "$question" "$note" || cancelled "$note"
+  fi
+  approved_id=$review_id
+}
+
+# Fail before any change if mise will need root and cannot get it.
+check_privileges() {
+  local reason=
+  if grep -qvE '^(brew|brew-cask|macos-app|mas|flatpak-user):' "$work/packages"; then reason="installing packages"; fi
+  if [ -s "$work/login-shell" ]; then reason="${reason:-changing the login shell}"; fi
+  if [ "$upgrade" = 1 ] && [ "$(uname -s)" != Darwin ]; then reason="${reason:-upgrading packages}"; fi
+  [ -n "$reason" ] && [ "$(id -u)" -ne 0 ] || return 0
+  command -v sudo >/dev/null || die "Administrator rights are needed for $reason, but sudo is missing."
+  if [ -z "$interactive" ]; then
+    sudo -n true 2>/dev/null || die "Administrator rights are needed for $reason. Run sudo -v first, or rerun in a terminal without --yes."
+  else
+    echo "  sudo may ask for your password, for $reason."
+  fi
+}
+
+# A new directory for the originals that this run replaces.
+new_backup() {
+  mkdir -p "$state/backups"
+  backup=$(mktemp -d "$state/backups/$(date +%Y%m%d-%H%M%S).XXXXXX")
+}
+
+# Move the approved conflicts away, because mise replaces edited copies and
+# foreign links without keeping them.
+back_up_files() {
+  local path destination
+  [ -s "$work/conflicts" ] || return 0
+  new_backup
+  echo "Backing up to $(short "$backup")"
+  while IFS= read -r path; do
+    destination=$backup/${path#"$HOME"/}
+    mkdir -p "${destination%/*}"
+    log "Backup: $(short "$path") to $(short "$destination")"
+    printf '%s\t%s\n' "$path" "$destination" >>"$work/moved"
+    mv "$path" "$destination"
+  done <"$work/conflicts"
+}
+
+# Put originals back where a failed run left nothing in their place.
+# shellcheck disable=SC2329 # Called by finish.
+restore_files() {
+  local path destination
+  [ -n "$work" ] && [ -s "$work/moved" ] || return 0
+  while IFS=$'\t' read -r path destination; do
+    exists "$destination" || continue
+    if exists "$path"; then
+      echo "The original of $(short "$path") is in $(short "$destination")" >&2
+    else
+      mkdir -p "${path%/*}" && mv "$destination" "$path"
+      echo "Restored $(short "$path")" >&2
+      log "Restored: $(short "$path")"
+    fi
+  done <"$work/moved"
+}
+
 # Remember which copies are still as deployed, so that an update can replace
 # them without asking. Must run before the configuration changes.
 find_pristine_files() {
@@ -562,6 +649,56 @@ find_pristine_files() {
   fresh dotfiles status --json </dev/null 2>/dev/null |
     "$jq" -r --arg home "$HOME/" '.files[] | select(.state == "applied" and .mode != "symlink-each") | .target | sub("^~/"; $home)' \
       >"$work/pristine" 2>/dev/null || : >"$work/pristine"
+}
+
+save_purpose() {
+  purpose_tool save "$purpose" || die "Cannot save the purpose."
+  log "Purpose: $purpose"
+}
+
+# Apply the approved configuration. Terminal and stdin stay attached for sudo,
+# Git, SSH and the questions of mise.
+apply_approved() {
+  local status=0
+  back_up_files
+  set -- bootstrap --yes
+  if [ "$upgrade" = 1 ]; then
+    set -- "$@" --upgrade
+    export MISE_SYSTEM_PACKAGES_PACMAN_FULL_UPGRADE=$full_upgrade
+  fi
+  log "Applying revision $revision"
+  if [ -n "$interactive" ]; then
+    live "$@" --prompt-vars || status=$?
+  else
+    live "$@" </dev/null || status=$?
+  fi
+  if [ "$status" -ne 0 ]; then
+    die "mise bootstrap failed. Fix the problem above, then run: $(retry_command)" "$status"
+  fi
+  log "Applied revision $revision"
+  : >"$work/moved"
+  echo
+  echo "Done. This is a $purpose machine."
+  if [ -n "$backup" ]; then echo "Your original files are in $(short "$backup")"; fi
+  quick_checks
+}
+
+retry_command() {
+  if exists "$HOME/.local/bin/dotfiles"; then echo "dotfiles apply"; else echo "bash $(short "$config")/bin/dotfiles.sh apply"; fi
+}
+
+quick_checks() { :; }
+
+command_apply() {
+  need_checkout
+  need_consent_source
+  resolve_purpose
+  log_start apply
+  find_pristine_files
+  review "$config"
+  approve
+  save_purpose
+  apply_approved
 }
 
 command_preview() {
@@ -583,20 +720,44 @@ command_preview() {
 }
 
 command_purpose() {
+  local saved
   need_checkout
   if [ -z "$argument" ]; then
-    resolve_purpose
-    echo "$purpose"
+    purpose_tool read
+    return
+  fi
+  saved=$(purpose_tool read 2>/dev/null) || saved=
+  if [ "$saved" = "$argument" ]; then
+    echo "The purpose is already $saved. Run dotfiles apply to apply it."
     return
   fi
   need_consent_source
-  if confirm "Change purpose to $argument?"; then
-    log_start "purpose"
-    purpose=$argument
-    select_environments
-    purpose_tool save "$purpose"
-    log "Purpose: $purpose"
+  purpose=$argument
+  select_environments
+  log_start "purpose $purpose"
+  find_pristine_files
+  review "$config"
+  print_review
+  echo
+  echo "Changing the purpose keeps installed applications, your Git identity and signing key."
+  echo "Review these yourself: ~/.config/git/config.local, and the settings of your SSH and coding agents."
+  if [ -n "$interactive" ]; then
+    confirm "Save $purpose as the purpose of this machine?" || cancelled
+  else
+    [ ! -s "$work/conflicts" ] || [ -n "$force" ] ||
+      die "Conflicting files. Add --force-dotfiles to back them up and replace them. Nothing was changed."
+    check_privileges
   fi
+  save_purpose
+  if [ -n "$interactive" ]; then
+    if ! confirm "Saved. Apply it now?" "The purpose is saved but not applied. Run dotfiles apply."; then
+      echo "Saved, but not applied yet. Run: dotfiles apply"
+      log "Saved without applying"
+      return
+    fi
+    check_privileges
+  fi
+  apply_approved
 }
 
 command_status() {
@@ -641,6 +802,7 @@ parse_arguments() {
       ;;
     --plain) plain=1 ;;
     --yes) yes=1 ;;
+    --force-dotfiles) force=1 ;;
     --purpose)
       [ "$#" -gt 1 ] || usage_error "--purpose needs personal or work"
       shift
@@ -662,11 +824,11 @@ parse_arguments() {
   done
   case $command in
   purpose) [ -z "$argument" ] || valid_purpose "$argument" ;;
-  "" | preview | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
+  "" | apply | preview | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
   *) usage_error "Unknown command: $command" ;;
   esac
   case $command in
-  preview) ;;
+  apply | preview) ;;
   *) [ -z "$purpose_option" ] || usage_error "--purpose does not apply here. Use: dotfiles purpose $purpose_option" ;;
   esac
 }
@@ -674,6 +836,7 @@ parse_arguments() {
 main() {
   plain=
   yes=
+  force=
   purpose_option=
   log_file=
   work=
@@ -691,6 +854,8 @@ main() {
   gum=
   purpose=
   environments=
+  approved_id=
+  backup=
   upgrade=
   trust_links=1
   unset MISE_ENV
@@ -698,6 +863,9 @@ main() {
   case ${CI:-} in
   "" | false | 0) if [ -t 0 ] && [ -t 1 ] && [ -z "$yes" ]; then interactive=1; fi ;;
   esac
+  if [ -z "$interactive" ]; then
+    export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
+  fi
   if [ -z "$command" ]; then
     usage
     exit 0
@@ -714,6 +882,13 @@ main() {
   find_mise
   case $command in
   logs) command_logs ;;
+  apply)
+    need_mise
+    find_jq install
+    inspect_destination
+    find_gum
+    command_apply
+    ;;
   preview)
     need_mise
     find_jq
@@ -729,7 +904,7 @@ main() {
     ;;
   purpose)
     need_mise
-    find_jq
+    if [ -n "$argument" ]; then find_jq install; else find_jq; fi
     inspect_destination
     find_gum
     command_purpose
