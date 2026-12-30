@@ -27,9 +27,13 @@ $configHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Pat
 $config = [IO.Path]::GetFullPath($(if ($env:MISE_CONFIG_DIR) { $env:MISE_CONFIG_DIR } else { Join-Path $configHome 'mise' }))
 $windows = $env:OS -eq 'Windows_NT'
 $stateHome = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $userHome 'AppData/Local' }
+$dataHome = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { $stateHome }
+$shims = Join-Path $(if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { Join-Path $dataHome 'mise' }) 'shims'
 $logPath = Join-Path $stateHome 'dotfiles/last-run.log'
 $powershell = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' })
 $utf8 = New-Object Text.UTF8Encoding $false
+# A staging run must do nothing else. This part has no hooks and needs macOS.
+$stageOnly = '--only', 'macos-launchd-agents', '--yes'
 # The same version as conf.d/cli-tools, for a machine that does not have it yet.
 $gumTool = 'gum@2.0.2'
 $purposes = 'personal', 'work'
@@ -728,11 +732,203 @@ function Invoke-Apply {
     Complete-Apply $review $rendered
 }
 
+function Update-Checkout([switch]$Upgrade) {
+    $clone = New-UpdateCandidate
+    try {
+        $revision = Get-Revision $clone
+        $selected = Read-Purpose $clone
+        $environments = Select-Environment $clone $selected
+        $rendered = @(Get-RenderedTarget $clone)
+        $review = Get-Review $clone $environments $selected $rendered
+        Approve-Review $review -Upgrade:$Upgrade
+    } finally {
+        Remove-Tree $clone
+    }
+
+    if ($revision -ne (Get-Revision $config)) {
+        Invoke-Mise (@('-E', $environments, 'bootstrap', '--update') + $stageOnly)
+        Add-LogLine "Updated the checkout to $(Get-Revision $config)"
+    }
+    Save-Purpose $selected
+    Complete-Apply $review $rendered -Upgrade:$Upgrade
+}
+
+function Install-Checkout {
+    Start-Log install
+    if (Test-Checkout) { Update-Checkout; return }
+
+    $selected = Read-Purpose $Candidate
+    $existing = Get-Item -Force -LiteralPath $config -ErrorAction Ignore
+    if ($existing -and $existing.PSIsContainer -and -not (Get-ChildItem -Force -LiteralPath $config)) { $existing = $null }
+    $review = Get-Review $Candidate $selected $selected
+
+    if ($existing) {
+        $backup = Get-UniquePath "$config.backup-$timestamp"
+        Write-Host "The mise configuration in $config is not from this repository."
+        Confirm-Change "Move it to ${backup}?" $BackupConfig '-BackupConfig'
+    }
+    Approve-Review $review
+
+    if ($existing) {
+        Move-Item -LiteralPath $config $backup
+        Write-Host "Moved the previous configuration to $backup"
+        Add-LogLine "Backup: $config moved to $backup"
+    }
+    try {
+        Invoke-Mise (@('-E', $review.Environments, 'bootstrap', '--adopt', $repository, '--save-env') + $stageOnly)
+    } catch {
+        if ($existing) { Restore-File @{ $config = $backup } }
+        throw
+    }
+    Add-LogLine 'Adopted the repository'
+    Save-Purpose $selected
+    Complete-Apply $review
+}
+
 function Show-Preview {
     $selected = Read-Purpose $config
     Write-Review (Get-Review $config (Select-Environment $config $selected) $selected @(Get-RenderedTarget $config))
     Write-Host ''
     Write-Host 'Nothing was changed. For every step, run: mise bootstrap --dry-run'
+}
+
+function Set-Purpose([string]$Selected) {
+    if ((Get-SavedPurpose) -ceq $Selected) {
+        Write-Host "The purpose is already $Selected. Run dotfiles apply to apply it."
+        return
+    }
+    Start-Log "purpose $Selected"
+    $rendered = @(Get-RenderedTarget $config)
+    $review = Get-Review $config (Select-Environment $config $Selected) $Selected $rendered
+    Write-Review $review
+    Write-Host ''
+    Write-Host 'Changing the purpose keeps installed applications, your Git identity and signing key.'
+    Write-Host 'Review these yourself: ~/.config/git/config.local, and the settings of your SSH and coding agents.'
+    Test-Conflict $review.Conflicts 'Nothing was changed.'
+    if (-not $Yes -and -not (Read-Confirmation "Save $Selected as the purpose of this machine?")) { Stop-Cancelled }
+    Save-Purpose $Selected
+    if (-not $Yes) {
+        $question = if ($review.Conflicts) { 'Saved. Back up the conflicting files and apply it now?' } else { 'Saved. Apply it now?' }
+        $note = 'The purpose is saved but not applied. Run dotfiles apply.'
+        if (-not (Read-Confirmation $question $note)) {
+            Write-Host $note
+            Add-LogLine 'Saved without applying'
+            return
+        }
+    }
+    Complete-Apply $review $rendered
+}
+
+function Show-Status {
+    Set-Environment MISE_AUTO_ENV ''
+    $selected = Get-SavedPurpose
+    if (-not $selected) { $selected = 'not saved' }
+    Write-Heading (Get-Platform)
+    Write-Host "Purpose: $selected"
+    Write-Host "Configuration: $(Format-Path $config)"
+    & $git -C $config --no-optional-locks status --short --branch
+    Write-Host ''
+    Invoke-Mise 'bootstrap', 'status'
+}
+
+# --- Checks
+
+function Write-Check([string]$Result, [string]$Text, [string]$Fix) {
+    if ($Result -ceq 'FAILED') {
+        $script:failures++
+        Add-LogLine "Check failed: $Text"
+    }
+    if ($Result -ceq 'OK' -and $script:quietChecks) { return }
+    Write-Host "$($Result.PadRight(9)) $Text"
+    if ($Fix) { Write-Host "          $Fix" }
+}
+
+# Uses only what is saved, like a new shell. Returns false if the rest cannot work.
+function Test-Configuration {
+    $selected = Get-SavedPurpose
+    if (-not $selected) {
+        Write-Check FAILED 'No single purpose is saved' 'Run: dotfiles purpose personal, or dotfiles purpose work'
+        return $false
+    }
+    Write-Check OK "Purpose: $selected"
+    try {
+        $missing = Get-MissingLayer $config '' $selected
+    } catch {
+        Write-Check FAILED 'mise cannot load its configuration' 'Run: mise config ls'
+        return $false
+    }
+    if ($missing) {
+        Write-Check FAILED "New shells do not load the $($missing -join ' and ') configuration" "Run: dotfiles apply"
+        return $false
+    }
+    Write-Check OK 'Platform and purpose configuration loaded'
+    $true
+}
+
+function Test-State {
+    try {
+        $missing = @((Get-MiseState $config '' 'ls', '--missing').PSObject.Properties | ForEach-Object { $_.Name })
+        if ($missing) { Write-Check FAILED "Missing tools: $($missing -join ' ')" 'Run: dotfiles apply' } else { Write-Check OK 'All tools are installed' }
+        $differing = @(Get-Entry $config | Where-Object { $_.state -cne 'applied' } | ForEach-Object { $_.target })
+        if ($differing) {
+            Write-Check FAILED "Managed files differ: $($differing -join ' ')" 'Compare with mise dotfiles diff, then run: dotfiles apply'
+        } else {
+            Write-Check OK 'Managed files are in place'
+        }
+    } catch {
+        Write-Check FAILED 'mise cannot check the state of this machine' 'Run: dotfiles status'
+    }
+}
+
+function Get-GitSetting([string[]]$Arguments) { Get-Output $git (@('-C', $userHome, 'config') + $Arguments) -Probe }
+
+function Test-Git {
+    $fix = 'in ~/.config/git/config.local'
+    if ((Get-GitSetting 'user.name') -and (Get-GitSetting 'user.email')) {
+        Write-Check OK 'Git identity is set'
+    } else {
+        Write-Check OPTIONAL 'No Git identity' "Set user.name and user.email $fix"
+    }
+    if ((Get-GitSetting '--bool', 'commit.gpgsign') -cne 'true') { return }
+    $key = Get-GitSetting '--type=path', 'user.signingkey'
+    if (-not $key) {
+        Write-Check OPTIONAL 'No Git signing key, but commits are signed by default' "Set user.signingkey $fix"
+    } elseif ([IO.Path]::IsPathRooted($key) -and -not (Test-Path -LiteralPath $key)) {
+        Write-Check FAILED 'The Git signing key file is missing' "Set user.signingkey $fix"
+    } else {
+        Write-Check OK 'Git signing key is set'
+    }
+}
+
+function Test-SearchPath {
+    $directories = $env:PATH.Split([IO.Path]::PathSeparator) | ForEach-Object { $_.TrimEnd('/', '\').Replace('\', '/') }
+    foreach ($directory in (Join-Path $userHome '.local/bin'), $shims) {
+        if ($directory.Replace('\', '/') -in $directories) {
+            Write-Check OK "$(Format-Path $directory) is on PATH"
+        } else {
+            Write-Check OPTIONAL "$(Format-Path $directory) is not on PATH in this shell" 'Open a new shell. If that does not help, run the installer again.'
+        }
+    }
+}
+
+function Test-GitHub {
+    $gh = Get-Command gh -CommandType Application -ErrorAction Ignore | Select-Object -First 1
+    if (-not $gh) {
+        Write-Check FAILED 'GitHub CLI is missing, or its shim is not on PATH' 'Run dotfiles apply, then open a new shell.'
+        return
+    }
+    $null = Get-Output $gh.Source 'auth', 'status' -Probe
+    if ($LASTEXITCODE -eq 0) { Write-Check OK 'GitHub CLI is logged in' } else { Write-Check OPTIONAL 'GitHub CLI is not logged in' 'Run: gh auth login' }
+}
+
+# Local checks after a change. They report, but never fail a successful run.
+function Test-Quickly {
+    $script:quietChecks = $true
+    Set-Environment MISE_AUTO_ENV ''
+    if (Test-Configuration) { Test-State }
+    Test-Git
+    Test-SearchPath
+    Write-Host 'Done. Run dotfiles doctor to check SSH, GitHub and the rest.'
 }
 
 if ($Help -or $Command -cin '--help', 'help' -or -not $Command) {
