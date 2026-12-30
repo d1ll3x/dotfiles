@@ -15,6 +15,8 @@ Usage: dotfiles [command] [options]
 
 Commands:
   apply                    Apply the local configuration
+  update                   Get the latest configuration and apply it
+  upgrade                  Update, and upgrade packages and tools within their pins
   preview                  Show what apply would change, without changing anything
   status                   Show the state of this machine and its managed files
   purpose                  Print the saved purpose of this machine
@@ -321,6 +323,28 @@ inspect_destination() {
 need_checkout() {
   [ -f "$config/conf.d/base/purpose.sh" ] ||
     die "$(short "$config") does not hold these dotfiles. Run the installer: https://github.com/d1ll3x/dotfiles"
+}
+
+need_our_origin() {
+  [ "$destination" = checkout ] ||
+    die "$(short "$config") is not a checkout of $(repository_id "$repository"). Set DOTFILES_REPO to use another repository."
+}
+
+# Build the result of an update in a copy, with the local changes of the checkout.
+prepare_update() {
+  [ -d "$config/.git" ] && [ ! -L "$config/.git" ] ||
+    die "$(short "$config") is a linked Git worktree. Update it with Git, then run dotfiles apply."
+  candidate=$work/candidate
+  mkdir "$candidate"
+  cp -pPR "$config/." "$candidate"
+  git -C "$candidate" rev-parse --verify --quiet '@{upstream}' >/dev/null ||
+    die "The checkout has no upstream branch. In $(short "$config"), run git switch main."
+  echo "Checking for updates..."
+  git -C "$candidate" -c gc.auto=0 fetch --quiet || die "Cannot fetch the dotfiles repository."
+  git -C "$candidate" -c core.hooksPath=/dev/null merge --quiet --ff-only '@{upstream}' >"$work/merge" 2>&1 || {
+    cat "$work/merge" >&2
+    die "The update does not fit on the local changes. Commit, stash or push them in $(short "$config"), then rerun."
+  }
 }
 
 # Run mise on the configuration under review, without writing to the state of
@@ -687,7 +711,110 @@ retry_command() {
   if exists "$HOME/.local/bin/dotfiles"; then echo "dotfiles apply"; else echo "bash $(short "$config")/bin/dotfiles.sh apply"; fi
 }
 
+# Run a bootstrap that only changes the checkout: one part, which belongs to the
+# other operating system. The parts of this one, and tasks, could do real work.
+stage() {
+  local part=macos-launchd-agents
+  [ "$(uname -s)" != Darwin ] || part=linux-systemd-units
+  live bootstrap "$@" --only "$part" --yes
+}
+
+# Bring the checkout to the reviewed revision, without applying anything.
+stage_update() {
+  stage --update || die "Updating the checkout failed." "$?"
+  log "Checked out revision $(git -C "$config" rev-parse HEAD)"
+}
+
+stage_adoption() {
+  local moved=
+  if [ "$destination" = unrelated ]; then
+    moved=$config_backup
+    log "Backup: $(short "$config") to $(short "$moved")"
+    mv "$config" "$moved"
+    echo "Moved the previous configuration to $(short "$moved")"
+  fi
+  if ! stage --adopt "$repository" --save-env; then
+    if [ -n "$moved" ]; then
+      rmdir "$config" 2>/dev/null || true
+      if exists "$config"; then
+        echo "The previous configuration is in $(short "$moved")" >&2
+      else
+        mv "$moved" "$config"
+        log "Restored: $(short "$config")"
+        echo "Restored $(short "$config")" >&2
+      fi
+    fi
+    die "Adopting the repository failed."
+  fi
+  config_real=$(cd "$config" && pwd -P)
+  log "Adopted revision $(git -C "$config" rev-parse HEAD)"
+}
+
+# The staged checkout can differ from the reviewed one if someone pushed in
+# between. Nothing fetches after this point, so this is what will be applied.
+approve_staged() {
+  review "$config"
+  approve "The checkout is updated but not applied. Continue with: $(retry_command)"
+}
+
 quick_checks() { :; }
+
+command_install() {
+  [ -f "$tools/conf.d/base/purpose.sh" ] || die "Incomplete dotfiles repository."
+  need_consent_source
+  find_gum install
+  inspect_destination
+  resolve_purpose
+  log_start install
+  find_pristine_files
+
+  if [ "$destination" = checkout ]; then
+    echo "Found an existing checkout in $(short "$config")"
+    update_checkout
+    return
+  fi
+
+  if [ "$destination" = unrelated ]; then
+    config_backup=$config.backup-$(date +%Y%m%d-%H%M%S)
+    while exists "$config_backup"; do config_backup=${config_backup}x; done
+    echo
+    echo "Another mise configuration is in $(short "$config")"
+    echo "It would move to $(short "$config_backup")"
+    if [ -z "$backup_config" ]; then
+      [ -n "$interactive" ] || die "Add --backup-config to allow this. Nothing was changed."
+      confirm "Move it and use these dotfiles instead?" || cancelled
+    fi
+  fi
+  trust_links=
+  review "$tools"
+  approve
+  stage_adoption
+  # From here on, the adopted checkout is the configuration.
+  tools=$config
+  save_purpose
+  approve_staged
+  apply_approved
+}
+
+update_checkout() {
+  prepare_update
+  review "$candidate"
+  approve
+  stage_update
+  save_purpose
+  approve_staged
+  apply_approved
+}
+
+command_update() {
+  need_checkout
+  need_consent_source
+  need_our_origin
+  resolve_purpose
+  if [ "$upgrade" = 1 ]; then log_start upgrade; else log_start update; fi
+  find_pristine_files
+  update_checkout
+}
 
 command_apply() {
   need_checkout
@@ -781,6 +908,37 @@ command_logs() {
   fi
 }
 
+run_command() {
+  case $1 in
+  logs)
+    command_logs
+    return
+    ;;
+  *) need_mise ;;
+  esac
+  case $1$argument in
+  install | apply | update | upgrade | purpose?*) find_jq install ;;
+  *) if [ -n "$mise" ]; then find_jq; fi ;;
+  esac
+  inspect_destination
+  case $1 in
+  apply | update | upgrade | purpose | status) find_gum ;;
+  esac
+  case $1 in
+  install) command_install ;;
+  apply) command_apply ;;
+  update) command_update ;;
+  upgrade)
+    upgrade=1
+    command_update
+    ;;
+  preview) command_preview ;;
+  status) command_status ;;
+  purpose) command_purpose ;;
+  doctor) die "Not implemented yet: doctor" ;;
+  esac
+}
+
 valid_purpose() {
   case $1 in personal | work) ;; *) usage_error "Unknown purpose: ${1:-(empty)}. Choose personal or work." ;; esac
 }
@@ -791,6 +949,7 @@ set_purpose_option() {
   purpose_option=$1
 }
 
+# Sets the options, and command with its optional argument.
 parse_arguments() {
   command=
   argument=
@@ -803,6 +962,7 @@ parse_arguments() {
     --plain) plain=1 ;;
     --yes) yes=1 ;;
     --force-dotfiles) force=1 ;;
+    --backup-config) backup_config=1 ;;
     --purpose)
       [ "$#" -gt 1 ] || usage_error "--purpose needs personal or work"
       shift
@@ -822,21 +982,27 @@ parse_arguments() {
     esac
     shift
   done
+
   case $command in
+  install) [ -f "$argument/bin/dotfiles.sh" ] || usage_error "Use the installer to install." ;;
   purpose) [ -z "$argument" ] || valid_purpose "$argument" ;;
-  "" | apply | preview | status | logs) [ -z "$argument" ] || usage_error "Unexpected argument: $argument" ;;
+  "" | apply | update | upgrade | preview | status | doctor | logs)
+    [ -z "$argument" ] || usage_error "Unexpected argument: $argument"
+    ;;
   *) usage_error "Unknown command: $command" ;;
   esac
   case $command in
-  apply | preview) ;;
+  install | apply | update | upgrade | preview) ;;
   *) [ -z "$purpose_option" ] || usage_error "--purpose does not apply here. Use: dotfiles purpose $purpose_option" ;;
   esac
+  [ -z "$backup_config" ] || [ "$command" = install ] || usage_error "--backup-config is an option of the installer"
 }
 
 main() {
   plain=
   yes=
   force=
+  backup_config=
   purpose_option=
   log_file=
   work=
@@ -870,6 +1036,10 @@ main() {
     usage
     exit 0
   fi
+  if [ "$command" = install ]; then
+    tools=$(cd "$argument" && pwd -P)
+    argument=
+  fi
   work=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles.XXXXXX")
   trap finish EXIT
   trap 'exit 130' INT
@@ -880,36 +1050,7 @@ main() {
   local answers=${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}/vars.toml
   if [ -f "$answers" ]; then cp "$answers" "$work/state"; fi
   find_mise
-  case $command in
-  logs) command_logs ;;
-  apply)
-    need_mise
-    find_jq install
-    inspect_destination
-    find_gum
-    command_apply
-    ;;
-  preview)
-    need_mise
-    find_jq
-    inspect_destination
-    command_preview
-    ;;
-  status)
-    need_mise
-    find_jq
-    inspect_destination
-    find_gum
-    command_status
-    ;;
-  purpose)
-    need_mise
-    if [ -n "$argument" ]; then find_jq install; else find_jq; fi
-    inspect_destination
-    find_gum
-    command_purpose
-    ;;
-  esac
+  run_command "$command"
 }
 
 # Bash reads this block completely before running it, because an update
