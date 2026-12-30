@@ -475,18 +475,111 @@ protect_files() {
   done <"$work/protected"
 }
 
+# Without its platform and purpose layers, a configuration would apply partly.
+check_layers() {
+  local layer layers="unix linux $purpose" found
+  [ "$(uname -s)" != Darwin ] || layers="unix macos $purpose"
+  for layer in $layers; do
+    found=$(cd "$reviewed" && ls -d conf.d/*/"mise.$layer.toml" 2>/dev/null) || true
+    [ -n "$found" ] || continue
+    grep -q "^conf\.d/.*/mise\.$layer\.toml$" "$work/layers" || die "mise did not load the $layer configuration."
+  done
+}
+
+# Collect everything about a configuration, and sum it up in review_id.
+review() {
+  reviewed=$1
+  : >"$work/files"
+  : >"$work/protected"
+  inspect config ls --json >"$work/config.json" || die "mise cannot load the configuration."
+  "$jq" -r --arg root "$reviewed/" '.[].path | select(startswith($root)) | ltrimstr($root)' "$work/config.json" | sort >"$work/layers"
+  check_layers
+  list_files
+  sort -u "$work/files" -o "$work/files"
+  sed -n 's/^conflict	//p' "$work/files" >"$work/conflicts"
+  protect_files
+
+  inspect bootstrap status --json >"$work/status.json" || die "mise cannot check the state of this machine."
+  "$jq" -r '.packages // {} | to_entries[] | select(.value.available) | .key as $manager | .value.packages[]
+    | select(.desired_state != "absent" and .state != "installed") | "\($manager):\(.package)"' "$work/status.json" >"$work/packages"
+  "$jq" -r '.login_shell // {} | select(.available and .state != "set") | .shell' "$work/status.json" >"$work/login-shell"
+  inspect ls --missing --json >"$work/tools.json" || die "mise cannot list the tools."
+  "$jq" -r 'keys[]' "$work/tools.json" >"$work/tools"
+
+  revision=$(git -C "$reviewed" rev-parse HEAD 2>/dev/null) || revision=unknown
+  git -C "$reviewed" status --porcelain >"$work/changes" 2>/dev/null || : >"$work/changes"
+}
+
+count_files() { grep -c "^$1	" "$work/files" || true; }
+
+print_files() {
+  sed -n "s/^$1	//p" "$work/files" | while IFS= read -r path; do echo "    $(short "$path")"; done
+}
+
+join_lines() { paste -sd ' ' - <"$1"; }
+
+print_review() {
+  local state old
+  echo
+  heading "Review: $purpose machine, $(platform)"
+  echo "  Configuration: $(short "$config"), revision $(printf '%.12s' "$revision")"
+  if [ -s "$work/changes" ]; then echo "  Local changes: $(wc -l <"$work/changes" | tr -d ' ') files, kept as they are"; fi
+  if [ "$reviewed" != "$config" ] && [ "$destination" = checkout ]; then
+    old=$(git -C "$config" rev-parse HEAD)
+    if [ "$old" != "$revision" ]; then
+      echo "  New commits:"
+      git -C "$reviewed" --no-pager log --no-color --format='    %h %s' --max-count=20 "$old..HEAD"
+    fi
+  fi
+  for state in create update; do
+    [ "$(count_files "$state")" -gt 0 ] || continue
+    echo "  Files to $state: $(count_files "$state")"
+    print_files "$state"
+  done
+  if [ -s "$work/packages" ]; then echo "  Packages to install: $(join_lines "$work/packages")"; fi
+  if [ -s "$work/tools" ]; then echo "  Tools to install: $(join_lines "$work/tools")"; fi
+  if [ -s "$work/login-shell" ]; then echo "  Login shell to set: $(cat "$work/login-shell")"; fi
+  if [ -s "$work/conflicts" ]; then
+    echo "  CONFLICTS, existing files that would be replaced: $(count_files conflict)"
+    print_files conflict
+  fi
+  if [ -z "$(sed '/^unchanged	/d; /^keep	/d' "$work/files")" ]; then
+    echo "  All managed files are up to date."
+  fi
+  if [ "$upgrade" = 1 ]; then
+    echo "  Upgrades: installed packages and tools, within their pins"
+    if command -v pacman >/dev/null && [ "$full_upgrade" = true ]; then
+      echo "    Arch does not support partial upgrades: this runs pacman -Syu for the whole system."
+    fi
+  fi
+}
+
+# Remember which copies are still as deployed, so that an update can replace
+# them without asking. Must run before the configuration changes.
+find_pristine_files() {
+  : >"$work/pristine"
+  [ "$destination" != unrelated ] && [ "$destination" != empty ] || return 0
+  fresh dotfiles status --json </dev/null 2>/dev/null |
+    "$jq" -r --arg home "$HOME/" '.files[] | select(.state == "applied" and .mode != "symlink-each") | .target | sub("^~/"; $home)' \
+      >"$work/pristine" 2>/dev/null || : >"$work/pristine"
+}
+
 command_preview() {
   need_checkout
-  [ -n "$jq" ] || die "jq is required for dotfile inventory preview"
   resolve_purpose
-  reviewed=$config
-  : >"$work/files"
-  : >"$work/conflicts"
-  : >"$work/protected"
-  : >"$work/pristine"
-  list_files
-  protect_files
-  cat "$work/files"
+  if [ -n "$jq" ]; then
+    find_pristine_files
+    review "$config"
+    print_review
+  else
+    reviewed=$config
+    inspect dotfiles status --verbose || die "mise cannot check the managed files."
+    inspect bootstrap status || die "mise cannot check the state of this machine."
+    echo
+    echo "jq is not installed, so this shows the state from mise. dotfiles apply gets jq and lists every file."
+  fi
+  echo
+  echo "Nothing was changed."
 }
 
 command_purpose() {
@@ -594,9 +687,11 @@ main() {
   data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
   repository=${DOTFILES_REPO:-d1ll3x/dotfiles}
   tools=$config
+  full_upgrade=${MISE_SYSTEM_PACKAGES_PACMAN_FULL_UPGRADE:-true}
   gum=
   purpose=
   environments=
+  upgrade=
   trust_links=1
   unset MISE_ENV
   interactive=
