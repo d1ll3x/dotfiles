@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Dummy credential URLs in the redaction tests"
+condition = "AND"
+paths = ['''^conf\.d/base/tests/''']
+regexTarget = "line"
+regexes = ['''https://user:(secret|hunter2)@''']
