@@ -1,6 +1,6 @@
 # ~/.config/zsh/conf.d/worktrunk.zsh
 
-# wt is only installed on Linux: skip quietly where it is missing.
+# Skip quietly until mise has installed wt.
 # WORKTRUNK_BIN points to a dev build instead.
 _wt_bin=${WORKTRUNK_BIN:-${commands[wt]:A}}
 [[ -x $_wt_bin ]] || {
