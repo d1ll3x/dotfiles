@@ -20,5 +20,6 @@ fi
 
 # Passing the URL as data prevents PowerShell from interpreting it as code.
 export WSL_OPEN_TARGET="$1" WSLENV="${WSLENV:+${WSLENV}:}WSL_OPEN_TARGET/w"
+# shellcheck disable=SC2016
 exec powershell.exe -NoLogo -NoProfile -NonInteractive -Command \
   'Start-Process -FilePath $env:WSL_OPEN_TARGET' </dev/null
